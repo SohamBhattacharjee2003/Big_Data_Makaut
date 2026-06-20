@@ -1,0 +1,1491 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>NoSQL Databases — Quick Revision Notes</title>
+<style>
+  :root{
+    --bg:#0c1014; --bg2:#121820; --panel:#141b24; --panel2:#1a2230;
+    --line:#26303d; --line2:#1d2530;
+    --text:#e7eef5; --muted:#9fb0c0; --dim:#6b7a8a;
+    --teal:#4FD3C4; --teal-dim:#2a4d49;
+    --amber:#F2B154; --amber-dim:#4a3a1f;
+    --purple:#B79CF2; --rose:#f08a8a;
+    --radius:14px;
+    --mono:'IBM Plex Mono',ui-monospace,SFMono-Regular,Menlo,monospace;
+    --sans:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{margin:0;background:var(--bg);color:var(--text);font-family:var(--sans);
+    font-size:16px;line-height:1.62;-webkit-font-smoothing:antialiased}
+
+  /* ---------- LAYOUT ---------- */
+  .layout{display:flex;min-height:100vh}
+  .sidebar{width:290px;flex:0 0 290px;background:var(--bg2);border-right:1px solid var(--line);
+    height:100vh;position:sticky;top:0;display:flex;flex-direction:column;overflow:hidden}
+  .main{flex:1;min-width:0;display:flex;justify-content:center}
+  .content{width:100%;max-width:920px;padding:54px 56px 120px}
+
+  /* ---------- SIDEBAR ---------- */
+  .brand{padding:22px 22px 14px;border-bottom:1px solid var(--line2)}
+  .brand-kick{font-family:var(--mono);font-size:11px;letter-spacing:.18em;color:var(--teal);text-transform:uppercase}
+  .brand-title{font-size:18px;font-weight:700;margin-top:4px;cursor:pointer}
+  .search-wrap{padding:14px 18px 8px}
+  .search{width:100%;background:var(--panel);border:1px solid var(--line);border-radius:10px;
+    color:var(--text);font-size:13.5px;padding:10px 12px;outline:none;font-family:var(--sans)}
+  .search:focus{border-color:var(--teal-dim)}
+  .search::placeholder{color:var(--dim)}
+  .nav{flex:1;overflow-y:auto;padding:6px 12px 30px}
+  .nav::-webkit-scrollbar{width:8px}
+  .nav::-webkit-scrollbar-thumb{background:#222c38;border-radius:8px}
+  .nav-unit{font-family:var(--mono);font-size:10.5px;letter-spacing:.16em;color:var(--dim);
+    text-transform:uppercase;padding:16px 12px 7px}
+  .nav-item{display:flex;align-items:center;gap:11px;padding:8px 11px;border-radius:9px;
+    cursor:pointer;color:var(--muted);font-size:14px;transition:.13s;position:relative}
+  .nav-item:hover{background:var(--panel);color:var(--text)}
+  .nav-item.active{background:var(--panel2);color:var(--text)}
+  .nav-item.active::before{content:"";position:absolute;left:0;top:50%;transform:translateY(-50%);
+    width:3px;height:18px;background:var(--teal);border-radius:3px}
+  .nav-num{font-family:var(--mono);font-size:11px;color:var(--dim);min-width:18px;text-align:center;
+    border:1px solid var(--line);border-radius:6px;padding:2px 0;line-height:1.3;flex:0 0 auto}
+  .nav-item.active .nav-num{color:var(--teal);border-color:var(--teal-dim)}
+  .nav-item.done .nav-txt::after{content:"✓";color:var(--teal);margin-left:7px;font-size:12px;font-weight:700}
+  .nav-txt{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis}
+  .nav-progress{padding:10px 22px;border-top:1px solid var(--line2);font-family:var(--mono);
+    font-size:11px;color:var(--dim)}
+  .nav-progress .bar{height:5px;background:var(--panel);border-radius:4px;margin-top:7px;overflow:hidden}
+  .nav-progress .bar span{display:block;height:100%;width:0;background:var(--teal);transition:.4s}
+
+  /* ---------- SECTIONS ---------- */
+  .sec{display:none;animation:fade .35s ease}
+  .sec.vis{display:block}
+  @keyframes fade{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+
+  /* ---------- HOME ---------- */
+  .home-kicker{font-family:var(--mono);font-size:12px;letter-spacing:.16em;color:var(--teal);text-transform:uppercase}
+  .home-title{font-size:46px;line-height:1.1;font-weight:800;margin:14px 0 0;letter-spacing:-.02em}
+  .home-title em{font-style:normal;color:var(--teal)}
+  .home-desc{font-size:17px;color:var(--muted);max-width:640px;margin:18px 0 0}
+  .stat-row{display:flex;gap:14px;flex-wrap:wrap;margin:34px 0 6px}
+  .stat{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);
+    padding:18px 22px;min-width:120px;flex:1}
+  .stat-n{font-size:28px;font-weight:800;color:var(--teal);font-family:var(--mono)}
+  .stat-l{font-size:12.5px;color:var(--muted);letter-spacing:.04em;margin-top:3px}
+  .how-to{background:linear-gradient(180deg,var(--panel),var(--bg2));border:1px solid var(--line);
+    border-radius:var(--radius);padding:22px 24px;margin:30px 0 6px}
+  .how-to-title{font-family:var(--mono);font-size:12px;letter-spacing:.14em;color:var(--amber);
+    text-transform:uppercase;margin-bottom:8px}
+  .how-to p{margin:0;color:var(--muted);font-size:15px}
+  .unit-heading{font-family:var(--mono);font-size:12.5px;letter-spacing:.12em;color:var(--dim);
+    text-transform:uppercase;margin:38px 0 14px;padding-bottom:9px;border-bottom:1px solid var(--line2)}
+  .topic-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:14px}
+  .topic-card{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);
+    padding:18px 18px 20px;cursor:pointer;transition:.15s;position:relative;overflow:hidden}
+  .topic-card:hover{border-color:var(--teal-dim);transform:translateY(-2px);background:var(--panel2)}
+  .topic-card-num{font-family:var(--mono);font-size:12px;color:var(--teal)}
+  .topic-card-t{font-size:16px;font-weight:600;margin-top:8px}
+
+  /* ---------- TYPOGRAPHY ---------- */
+  .t-eyebrow{display:flex;align-items:center;gap:12px;font-family:var(--mono);font-size:12px;
+    letter-spacing:.1em;color:var(--dim);text-transform:uppercase;margin-bottom:14px}
+  .unit-pill{background:var(--teal-dim);color:var(--teal);padding:3px 10px;border-radius:20px;
+    font-size:11px;letter-spacing:.08em}
+  .t-title{font-size:34px;font-weight:800;letter-spacing:-.02em;margin:0 0 12px}
+  .t-intro{font-size:17px;color:var(--muted);margin:0 0 12px;max-width:760px}
+  h2{font-size:21px;font-weight:700;margin:36px 0 12px;letter-spacing:-.01em}
+  h3{font-size:16.5px;font-weight:700;margin:24px 0 8px;color:#cfe}
+  p{margin:11px 0}
+  ul,ol{margin:12px 0;padding-left:22px}
+  li{margin:7px 0;color:var(--muted)}
+  li strong,p strong{color:var(--text);font-weight:650}
+  code{font-family:var(--mono);font-size:13px;background:var(--panel2);border:1px solid var(--line);
+    padding:1px 6px;border-radius:5px;color:var(--teal)}
+  em{color:var(--muted)}
+
+  /* ---------- BOXES ---------- */
+  .box{border-radius:var(--radius);padding:18px 20px;margin:20px 0;border:1px solid var(--line);
+    border-left-width:3px;background:var(--panel)}
+  .box p{margin:6px 0;color:var(--muted)}
+  .box-lbl{font-family:var(--mono);font-size:11px;letter-spacing:.14em;text-transform:uppercase;
+    margin-bottom:7px;font-weight:600}
+  .box.def{border-left-color:var(--teal);background:linear-gradient(100deg,rgba(79,211,196,.07),var(--panel))}
+  .box.def .box-lbl{color:var(--teal)}
+  .box.tip{border-left-color:var(--amber);background:linear-gradient(100deg,rgba(242,177,84,.07),var(--panel))}
+  .box.tip .box-lbl{color:var(--amber)}
+  .box.warn{border-left-color:var(--rose);background:linear-gradient(100deg,rgba(240,138,138,.07),var(--panel))}
+  .box.warn .box-lbl{color:var(--rose)}
+  .box.note{border-left-color:var(--purple);background:linear-gradient(100deg,rgba(183,156,242,.07),var(--panel))}
+
+  /* ---------- CARDS ---------- */
+  .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:14px;margin:18px 0}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:16px 18px}
+  .card-title{font-weight:700;font-size:15px;margin-bottom:6px;color:var(--text)}
+  .card p{margin:0;font-size:14px;color:var(--muted)}
+
+  /* ---------- TABLES ---------- */
+  .twrap{overflow-x:auto;margin:18px 0;border:1px solid var(--line);border-radius:var(--radius)}
+  table{border-collapse:collapse;width:100%;font-size:14px;min-width:480px}
+  th,td{text-align:left;padding:11px 15px;border-bottom:1px solid var(--line2);vertical-align:top}
+  th{background:var(--panel2);font-family:var(--mono);font-size:11px;letter-spacing:.08em;
+    text-transform:uppercase;color:var(--teal);font-weight:600}
+  td{color:var(--muted)}
+  td strong{color:var(--text)}
+  tr:last-child td{border-bottom:none}
+  tbody tr:hover,table tr:hover{background:rgba(255,255,255,.015)}
+
+  /* ---------- CODE ---------- */
+  .codeblock{font-family:var(--mono);font-size:13px;line-height:1.7;background:#0a0e12;
+    border:1px solid var(--line);border-radius:var(--radius);padding:16px 18px;margin:16px 0;
+    white-space:pre;overflow-x:auto;color:#bcd}
+
+  /* ---------- TAGS ---------- */
+  .tags{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0}
+  .tag{font-size:12.5px;padding:5px 12px;border-radius:20px;border:1px solid var(--line);
+    font-family:var(--mono);letter-spacing:.02em}
+  .tag-t{background:rgba(79,211,196,.08);border-color:var(--teal-dim);color:var(--teal)}
+  .tag-g{background:rgba(120,200,140,.08);border-color:#2c4a36;color:#86d6a0}
+  .tag-v{background:rgba(183,156,242,.08);border-color:#3a3258;color:var(--purple)}
+
+  /* ---------- DIAGRAM ---------- */
+  .diagram{background:#0a0e12;border:1px solid var(--line);border-radius:var(--radius);
+    padding:22px;margin:18px 0;text-align:center}
+
+  /* ---------- FOOT NAV ---------- */
+  .foot-nav{display:flex;justify-content:space-between;gap:14px;margin-top:44px;
+    padding-top:24px;border-top:1px solid var(--line2)}
+  .foot-btn{display:flex;flex-direction:column;gap:3px;background:var(--panel);
+    border:1px solid var(--line);border-radius:12px;padding:12px 18px;cursor:pointer;
+    color:var(--text);text-align:left;transition:.14s;font-family:var(--sans);max-width:48%}
+  .foot-btn:hover{border-color:var(--teal-dim);background:var(--panel2)}
+  .foot-btn.next{text-align:right;align-items:flex-end}
+  .foot-dir{font-family:var(--mono);font-size:11px;color:var(--teal);letter-spacing:.06em}
+  .foot-label{font-size:14.5px;font-weight:600}
+
+  /* ---------- CRAM / QUICK RECALL ---------- */
+  .cram{background:linear-gradient(180deg,rgba(79,211,196,.07),var(--bg2));
+    border:1px solid var(--teal-dim);border-left:3px solid var(--teal);
+    border-radius:var(--radius);padding:18px 22px 20px;margin:28px 0 6px}
+  .cram-lbl{font-family:var(--mono);font-size:11.5px;letter-spacing:.14em;text-transform:uppercase;
+    color:var(--teal);font-weight:600;display:flex;align-items:center;gap:8px;margin-bottom:12px}
+  .cram .hook{background:rgba(242,177,84,.09);border:1px dashed #5a4a28;border-radius:10px;
+    padding:10px 14px;margin:0 0 12px;font-size:14.5px;color:var(--text)}
+  .cram .hook b{color:var(--amber)}
+  .cram ul{margin:6px 0 0;padding-left:20px}
+  .cram li{margin:6px 0;color:var(--text);font-size:14.5px;line-height:1.55}
+  .cram li b{color:var(--teal)}
+  .cram .mnem{color:var(--amber);font-family:var(--mono);font-weight:600}
+
+  /* ---------- DONE TOGGLE ---------- */
+  .done-bar{display:flex;align-items:center;gap:12px;margin:26px 0 6px;flex-wrap:wrap}
+  .done-btn{font-family:var(--mono);font-size:12.5px;letter-spacing:.04em;cursor:pointer;
+    border:1px solid var(--line);background:var(--panel);color:var(--muted);padding:9px 16px;
+    border-radius:10px;transition:.14s}
+  .done-btn:hover{border-color:var(--teal-dim);color:var(--text)}
+  .done-btn.is-done{background:var(--teal-dim);border-color:var(--teal);color:var(--teal)}
+
+  /* ---------- MOBILE ---------- */
+  .menu-toggle{display:none}
+  @media(max-width:860px){
+    .menu-toggle{display:flex;position:fixed;top:14px;left:14px;z-index:60;width:44px;height:44px;
+      align-items:center;justify-content:center;background:var(--panel2);border:1px solid var(--line);
+      border-radius:11px;color:var(--text);font-size:20px;cursor:pointer}
+    .sidebar{position:fixed;z-index:50;left:0;top:0;transform:translateX(-100%);transition:.25s;
+      box-shadow:0 0 40px rgba(0,0,0,.6)}
+    .sidebar.open{transform:none}
+    .scrim{display:none;position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:40}
+    .scrim.open{display:block}
+    .content{padding:70px 20px 90px}
+    .home-title{font-size:34px}
+    .t-title{font-size:26px}
+  }
+</style>
+</head>
+<body>
+<div class="menu-toggle" onclick="toggleNav()">☰</div>
+<div class="scrim" id="scrim" onclick="toggleNav()"></div>
+<div class="layout">
+  <aside class="sidebar" id="sidebar">
+    <div class="brand">
+      <div class="brand-kick">MAKAUT · Big Data Tech</div>
+      <div class="brand-title" onclick="go('home',null)">NoSQL — Quick Revision</div>
+    </div>
+    <div class="search-wrap">
+      <input class="search" id="search" placeholder="Search topics…" oninput="filterNav(this.value)" autocomplete="off">
+    </div>
+    <nav class="nav" id="nav"><!-- built by JS --></nav>
+    <div class="nav-progress">
+      <span id="progLabel">0 of 16 studied</span>
+      <div class="bar"><span id="progBar"></span></div>
+    </div>
+  </aside>
+
+  <main class="main">
+    <div class="content" id="content">
+<!-- HOME -->
+<div class="sec vis" id="home">
+  <div class="home-kicker">MAKAUT &middot; Big Data Tech Stream</div>
+  <h1 class="home-title">NoSQL Databases,<br><em>made simple.</em></h1>
+  <p class="home-desc">Same 19 topics as your full syllabus notes — rewritten in short, plain sentences so you can read fast and remember longer. Nothing is removed, only simplified.</p>
+
+  <div class="stat-row">
+    <div class="stat"><div class="stat-n">16</div><div class="stat-l">Topics</div></div>
+    <div class="stat"><div class="stat-n">4</div><div class="stat-l">NoSQL Families</div></div>
+    <div class="stat"><div class="stat-n">3</div><div class="stat-l">Replication Types</div></div>
+    <div class="stat"><div class="stat-n">CAP</div><div class="stat-l">Theorem</div></div>
+  </div>
+
+  <div class="how-to">
+    <div class="how-to-title">How to use this</div>
+    <p><strong style="color:var(--text)">Definition boxes</strong> (teal) — learn close to word-for-word. <strong style="color:var(--text)">Tables</strong> — scan the pattern, don't memorize line by line. <strong style="color:var(--text)">Exam tip boxes</strong> (amber) — exactly what examiners ask and the fastest way to answer. Click any topic below or in the sidebar to jump straight to it.</p>
+  </div>
+
+  <div class="unit-heading">Unit I — Foundations</div>
+  <div class="topic-grid">
+    <div class="topic-card" onclick="go('t1',null)"><div class="topic-card-num">01</div><div class="topic-card-t">Intro to NoSQL</div></div>
+    <div class="topic-card" onclick="go('t2',null)"><div class="topic-card-num">02</div><div class="topic-card-t">Aggregate Data Models</div></div>
+    <div class="topic-card" onclick="go('t3',null)"><div class="topic-card-num">03</div><div class="topic-card-t">Aggregates</div></div>
+    <div class="topic-card" onclick="go('t4',null)"><div class="topic-card-num">04</div><div class="topic-card-t">Key-Value &amp; Document</div></div>
+  </div>
+
+  <div class="unit-heading">Unit II — Data Modelling</div>
+  <div class="topic-grid">
+    <div class="topic-card" onclick="go('t5',null)"><div class="topic-card-num">05</div><div class="topic-card-t">Relationships</div></div>
+    <div class="topic-card" onclick="go('t6',null)"><div class="topic-card-num">06</div><div class="topic-card-t">Graph Databases</div></div>
+    <div class="topic-card" onclick="go('t7',null)"><div class="topic-card-num">07</div><div class="topic-card-t">Schemaless Databases</div></div>
+    <div class="topic-card" onclick="go('t8',null)"><div class="topic-card-num">08</div><div class="topic-card-t">Materialized Views</div></div>
+  </div>
+
+  <div class="unit-heading">Unit III — Distribution</div>
+  <div class="topic-grid">
+    <div class="topic-card" onclick="go('t9',null)"><div class="topic-card-num">09</div><div class="topic-card-t">Distribution Models</div></div>
+    <div class="topic-card" onclick="go('t10',null)"><div class="topic-card-num">10</div><div class="topic-card-t">Sharding</div></div>
+    <div class="topic-card" onclick="go('t11',null)"><div class="topic-card-num">11</div><div class="topic-card-t">Master-Slave Replication</div></div>
+    <div class="topic-card" onclick="go('t12',null)"><div class="topic-card-num">12</div><div class="topic-card-t">Peer-to-Peer Replication</div></div>
+    <div class="topic-card" onclick="go('t13',null)"><div class="topic-card-num">13</div><div class="topic-card-t">Sharding + Replication</div></div>
+  </div>
+
+  <div class="unit-heading">Unit IV — Consistency</div>
+  <div class="topic-grid">
+    <div class="topic-card" onclick="go('t14',null)"><div class="topic-card-num">14</div><div class="topic-card-t">Consistency</div></div>
+    <div class="topic-card" onclick="go('t15',null)"><div class="topic-card-num">15</div><div class="topic-card-t">Relaxing Consistency</div></div>
+    <div class="topic-card" onclick="go('t16',null)"><div class="topic-card-num">16</div><div class="topic-card-t">Version Stamps</div></div>
+  </div>
+
+</div>
+
+<!-- T1: INTRO TO NOSQL -->
+<div class="sec" id="t1">
+  <div class="t-eyebrow"><span class="unit-pill">Unit I</span>Topic 01</div>
+  <h1 class="t-title">Introduction to NoSQL</h1>
+  <p class="t-intro">NoSQL = "Not Only SQL." A big family of databases that ditch the rigid table model so they can handle huge scale, messy variety, and fast-changing apps.</p>
+
+  <div class="box def"><div class="box-lbl">Definition</div><p>NoSQL databases are <strong>non-relational</strong> data stores built for huge-scale data that doesn't fit neatly into rows/columns. "NoSQL" really means "<strong>Not Only SQL</strong>" — not "no SQL at all."</p></div>
+
+  <h2>Why did we need NoSQL? (RDBMS breaks at scale)</h2>
+  <p>Normal relational databases (MySQL, Oracle) are great for structured data at moderate scale. But 5 problems show up as scale grows:</p>
+  <ul>
+    <li><strong>Volume explodes:</strong> scaling RDBMS = buying one bigger, pricier server ("vertical scaling") — hits a hard ceiling fast</li>
+    <li><strong>Variety increases:</strong> every row needs the exact same columns. Social profiles, products, IoT data just don't fit one uniform shape</li>
+    <li><strong>Schema changes hurt:</strong> changing a table with billions of rows needs long maintenance downtime</li>
+    <li><strong>Joins get expensive:</strong> normalised data spread across many tables means heavy joins — slow at huge scale across distributed servers</li>
+    <li><strong>ACID is hard to distribute:</strong> keeping strong consistency across thousands of machines is very costly</li>
+  </ul>
+
+  <h2>RDBMS vs NoSQL — the core comparison</h2>
+  <div class="twrap"><table>
+    <tr><th>Point</th><th>RDBMS</th><th>NoSQL</th></tr>
+    <tr><td>Data model</td><td>Tables, fixed rows/columns</td><td>Documents, key-value, wide-column, graphs</td></tr>
+    <tr><td>Schema</td><td>Strict, decided before writing</td><td>Flexible — decide shape when reading</td></tr>
+    <tr><td>Scaling</td><td>Vertical (bigger machine)</td><td>Horizontal (more cheap machines)</td></tr>
+    <tr><td>Joins</td><td>Native, efficient at moderate scale</td><td>Avoided by design; data is denormalised</td></tr>
+    <tr><td>Transactions</td><td>Full ACID across tables</td><td>Usually BASE; ACID only within one document</td></tr>
+    <tr><td>Query language</td><td>Standard SQL</td><td>Varies — MongoDB query, CQL, Gremlin, etc.</td></tr>
+    <tr><td>Best for</td><td>Complex relational data, banking transactions</td><td>Huge-scale, fast, varied data</td></tr>
+    <tr><td>Examples</td><td>MySQL, PostgreSQL, Oracle, SQL Server</td><td>MongoDB, Cassandra, Redis, Neo4j, HBase</td></tr>
+  </table></div>
+
+  <h2>The 4 NoSQL families — learn all 4</h2>
+  <div class="cards">
+    <div class="card"><div class="card-title">Key-Value</div><p>Simplest model: (key &rarr; value) pairs. Super fast lookups. <strong>Eg:</strong> Redis, DynamoDB, Riak</p></div>
+    <div class="card"><div class="card-title">Document</div><p>Values are semi-structured docs (JSON/BSON). Flexible shape. <strong>Eg:</strong> MongoDB, CouchDB, Firestore</p></div>
+    <div class="card"><div class="card-title">Wide-Column</div><p>Rows with flexible, sparse columns grouped in families. <strong>Eg:</strong> Cassandra, HBase, Bigtable</p></div>
+    <div class="card"><div class="card-title">Graph</div><p>Data as nodes + edges (relationships). Great for connected data. <strong>Eg:</strong> Neo4j, Amazon Neptune, JanusGraph</p></div>
+  </div>
+
+  <h2>ACID vs BASE — two philosophies</h2>
+  <div class="cards">
+    <div class="box def" style="margin:0"><div class="box-lbl">ACID (RDBMS)</div><p><strong>A</strong>tomicity — all or nothing<br><strong>C</strong>onsistency — data always valid<br><strong>I</strong>solation — txns don't clash<br><strong>D</strong>urability — saved data stays saved</p></div>
+    <div class="box tip" style="margin:0"><div class="box-lbl">BASE (NoSQL)</div><p><strong>B</strong>asically Available — always responds<br><strong>S</strong>oft state — state may shift over time<br><strong>E</strong>ventually consistent — gets consistent later</p></div>
+  </div>
+
+  <h2>A bit of history</h2>
+  <p>The NoSQL movement started around <strong>2009</strong>, pushed by internet giants (Google, Amazon, Facebook, LinkedIn) who hit RDBMS scaling limits. <strong>Google's Bigtable paper (2006)</strong> and <strong>Amazon's Dynamo paper (2007)</strong> were the founding blueprints. The word "NoSQL" itself was coined at a 2009 San Francisco meetup.</p>
+
+  <div class="box tip"><div class="box-lbl">Exam tip</div><p>"What is NoSQL? How does it differ from RDBMS?" is the most basic, most-asked question. Structure: definition &rarr; 5 reasons RDBMS struggles at scale &rarr; comparison table &rarr; 4 families with one example each &rarr; ACID vs BASE. Always clarify NoSQL = "Not Only SQL," not "no SQL at all."</p></div>
+
+  <div class="cram">
+    <div class="cram-lbl">⚡ Quick Recall — cram this</div>
+    <div class="hook"><b>Memory hook:</b> NoSQL = <b>"Not Only SQL"</b> — never "no SQL at all." Families = <span class="mnem">KDWG</span> → <i>Keep Data Well Grouped</i> (Key-value, Document, Wide-column, Graph).</div>
+    <ul>
+      <li><b>Why needed (5 RDBMS pains):</b> Volume (vertical scaling hits ceiling) · Variety (fixed columns) · Schema changes hurt (downtime on big tables) · Joins expensive (distributed) · ACID hard to distribute.</li>
+      <li><b>RDBMS vs NoSQL:</b> tables vs doc/KV/wide-col/graph · strict vs flexible schema · vertical vs horizontal scaling · joins vs denormalised · ACID vs BASE · SQL vs varied query langs.</li>
+      <li><b>4 families + 1 eg each:</b> Key-Value (Redis) · Document (MongoDB) · Wide-Column (Cassandra) · Graph (Neo4j).</li>
+      <li><b>ACID</b> = Atomicity, Consistency, Isolation, Durability. <b>BASE</b> = Basically Available, Soft state, Eventually consistent.</li>
+      <li><b>History:</b> movement ~2009 (Google/Amazon/FB/LinkedIn hit limits); blueprints = Google <i>Bigtable</i> (2006) + Amazon <i>Dynamo</i> (2007); term coined at 2009 SF meetup.</li>
+    </ul>
+  </div>
+
+  <div class="foot-nav">
+    <div></div>
+    <button class="foot-btn next" onclick="go('t2',null)"><span class="foot-dir">Next &rarr;</span><span class="foot-label">Aggregate Data Models</span></button>
+  </div>
+</div>
+
+<!-- T2: AGGREGATE DATA MODELS -->
+<div class="sec" id="t2">
+  <div class="t-eyebrow"><span class="unit-pill">Unit I</span>Topic 02</div>
+  <h1 class="t-title">Aggregate Data Models</h1>
+  <p class="t-intro">"Aggregate" is the idea behind 3 of the 4 NoSQL families. Once you understand it, you understand why NoSQL databases look the way they do.</p>
+
+  <div class="box def"><div class="box-lbl">Definition — Aggregate</div><p>An aggregate = a bundle of related data treated as <strong>one single unit</strong> — you read it, write it, store it, and move it across machines all as one atomic chunk.</p></div>
+
+  <h2>Where it comes from — Domain-Driven Design (DDD)</h2>
+  <p>The "aggregate" idea is borrowed from <strong>Eric Evans' Domain-Driven Design</strong>. An aggregate = a cluster of objects that belong together and must stay consistent as one group. NoSQL databases build this idea directly into how they store data.</p>
+  <p><strong>Example:</strong> An "Order" aggregate could hold the order header, all line items, shipping address, and payment info — all together as ONE unit, instead of split across 4 separate normalised tables.</p>
+
+  <h2>Why aggregates matter</h2>
+  <ul>
+    <li><strong>Atomic updates:</strong> writing to one aggregate is all-or-nothing — no multi-table transactions needed</li>
+    <li><strong>Easy to distribute:</strong> since it's self-contained, an aggregate can sit on just one cluster node — no cross-node joins needed to serve a request</li>
+    <li><strong>Faster:</strong> reading one aggregate (one document/row) = one disk/network trip, much faster than joining 5 normalised tables</li>
+  </ul>
+
+  <h2>Aggregate-oriented vs aggregate-ignorant</h2>
+  <div class="cards">
+    <div class="card"><div class="card-title">Aggregate-oriented (3 families)</div><p>Key-value, document, and wide-column databases all centre on aggregates. Each entry IS an aggregate, used for distribution and atomic writes.</p></div>
+    <div class="card"><div class="card-title">Aggregate-ignorant (RDBMS + Graph)</div><p>RDBMS normalises across many tables — no natural aggregate boundary. Graph databases think in nodes/edges, not aggregates.</p></div>
+  </div>
+
+  <h2>What should go inside an aggregate?</h2>
+  <p>This is a design choice, based on how the app uses the data. Put things together if they are:</p>
+  <ul>
+    <li>Always read together in the same query</li>
+    <li>Always written together in the same operation</li>
+    <li>Conceptually "one thing" in real life</li>
+  </ul>
+  <div class="box note"><p><strong>Golden rule:</strong> if two pieces of data are always used together, put them in the same aggregate. If used separately, keep them apart. The aggregate boundary = your unit of guaranteed consistency.</p></div>
+
+  <h2>Relational vs aggregate — side by side</h2>
+  <p><strong>Relational (4 normalised tables):</strong></p>
+  <div class="codeblock">Orders(order_id, customer_id, date)
+OrderItems(item_id, order_id, product, qty, price)
+Customers(customer_id, name, email)
+Addresses(address_id, customer_id, street, city)</div>
+  <p><strong>Aggregate (one JSON document):</strong></p>
+  <div class="codeblock">{
+  "order_id": "ORD-001",
+  "date": "2024-03-15",
+  "customer": { "name": "Rahul Das", "email": "r@x.com" },
+  "shipping": { "street": "12 Park St", "city": "Kolkata" },
+  "items": [
+    { "product": "MongoDB Guide", "qty": 1, "price": 450 },
+    { "product": "NoSQL Distilled", "qty": 2, "price": 399 }
+  ]
+}</div>
+
+  <div class="box tip"><div class="box-lbl">Exam tip</div><p>Cover: (1) it comes from DDD, (2) definition as self-contained unit, (3) why it enables atomic writes + easy distribution, (4) which families use it, (5) contrast with RDBMS normalisation. Use the Order example above — it's the perfect illustration.</p></div>
+
+  <div class="cram">
+    <div class="cram-lbl">⚡ Quick Recall — cram this</div>
+    <div class="hook"><b>Memory hook:</b> Aggregate = <b>one bundle, read/written/moved as ONE unit.</b> Think the whole <i>Order</i> (header + items + address + payment) in one document, not 4 tables.</div>
+    <ul>
+      <li><b>Origin:</b> from <b>DDD</b> (Eric Evans) — a cluster of objects that stay consistent as one group.</li>
+      <li><b>Why it matters (3):</b> Atomic updates (all-or-nothing, no multi-table txn) · Easy to distribute (self-contained → one node) · Faster (one trip vs joining 5 tables).</li>
+      <li><b>Aggregate-oriented = 3 families:</b> Key-Value + Document + Wide-Column. <b>Aggregate-ignorant:</b> RDBMS + Graph.</li>
+      <li><b>What goes inside?</b> Things read together · written together · "one thing" in real life.</li>
+      <li><b>Golden rule:</b> used together → same aggregate; used apart → keep apart. Aggregate boundary = your <b>unit of guaranteed consistency</b>.</li>
+    </ul>
+  </div>
+
+  <div class="foot-nav">
+    <button class="foot-btn" onclick="go('t1',null)"><span class="foot-dir">&larr; Back</span><span class="foot-label">Intro to NoSQL</span></button>
+    <button class="foot-btn next" onclick="go('t3',null)"><span class="foot-dir">Next &rarr;</span><span class="foot-label">Aggregates</span></button>
+  </div>
+</div>
+
+<!-- T3: AGGREGATES -->
+<div class="sec" id="t3">
+  <div class="t-eyebrow"><span class="unit-pill">Unit I</span>Topic 03</div>
+  <h1 class="t-title">Aggregates (in depth)</h1>
+  <p class="t-intro">A closer look at how aggregates actually work — their internal shape, consistency rules, and the trade-offs they force you to make.</p>
+
+  <h2>What an aggregate looks like inside</h2>
+  <p>An aggregate is a tree-like structure. At the top is the <strong>aggregate root</strong> — the main entity that "owns" everything and gives the aggregate its identity (ID). Inside it sit embedded sub-objects and lists.</p>
+  <div class="codeblock">Aggregate root: Customer
+  &#9492;&#9472; customer_id: "C-101"  &larr; the key / identifier
+  &#9492;&#9472; name: "Priya Sen"
+  &#9492;&#9472; email: "priya@x.com"
+  &#9492;&#9472; addresses: [           &larr; embedded list
+  &#9474;     { type: "home", city: "Kolkata" },
+  &#9474;     { type: "work", city: "Howrah" }
+  &#9474;   ]
+  &#9492;&#9472; preferences: { newsletter: true, lang: "en" }</div>
+
+  <h2>Aggregate root</h2>
+  <div class="box def"><div class="box-lbl">Definition</div><p>The aggregate root = the <strong>single entry point</strong> into an aggregate — the top entity with a global ID. Anything outside must access the aggregate through this root. Stuff embedded inside only has "local" identity within that aggregate.</p></div>
+
+  <h2>Intra-aggregate consistency (inside one aggregate)</h2>
+  <p>Writing to a single aggregate is <strong>atomic</strong> — either everything saves, or nothing does. This is the strongest guarantee NoSQL gives by default — no distributed transaction needed because it's all in one place.</p>
+
+  <h2>Inter-aggregate consistency (across multiple aggregates)</h2>
+  <p>Updating two separate aggregates at once (e.g. reducing stock on a Product aggregate AND creating an Order aggregate) is <strong>NOT automatically atomic</strong>. NoSQL usually doesn't give you cross-aggregate transactions, so developers handle this with:</p>
+  <ul>
+    <li><strong>Eventual consistency:</strong> accept the two will match up eventually, not instantly</li>
+    <li><strong>Sagas / compensating transactions:</strong> app-level logic that undoes aggregate A's change if B's change fails</li>
+    <li><strong>Two-phase commit:</strong> rarely used in NoSQL — too costly</li>
+  </ul>
+
+  <h2>How aggregates are found (keys)</h2>
+  <p>Every aggregate has a unique key/ID — its address in the database. In key-value stores, that's the ONLY way to fetch it. Document stores let you also query by fields inside (with indexing). In wide-column stores, the key is the row key.</p>
+
+  <div class="box warn"><div class="box-lbl">Watch out</div><p><strong>Aggregates speed up reads in one direction only.</strong> If you design Customer-centric aggregates (all orders nested inside customer), getting all of one customer's orders is fast — but "all orders placed today across every customer" needs scanning EVERY customer aggregate. Slow! Your aggregate shape must match your most common access pattern.</p></div>
+
+  <div class="box tip"><div class="box-lbl">Exam tip</div><p>Know: (1) aggregate root — its role as single entry point; (2) intra-aggregate writes ARE atomic; (3) inter-aggregate updates are NOT atomic — explains why NoSQL leans on eventual consistency; (4) design must fit access pattern. Common question: "What is an aggregate root? Why does it matter?"</p></div>
+
+  <div class="cram">
+    <div class="cram-lbl">⚡ Quick Recall — cram this</div>
+    <div class="hook"><b>Memory hook:</b> A tree with a <b>ROOT = the only door in.</b> <span class="mnem">Inside = atomic, across = NOT.</span></div>
+    <ul>
+      <li><b>Aggregate root:</b> single entry point, has a <b>global ID</b>; embedded sub-objects have only <i>local</i> identity. Outside access must go through the root.</li>
+      <li><b>Intra-aggregate write = ATOMIC</b> — all-or-nothing, strongest default guarantee, no distributed txn.</li>
+      <li><b>Inter-aggregate update = NOT atomic</b> → handled by: eventual consistency · sagas/compensating txns · two-phase commit (rare, costly).</li>
+      <li><b>Found by key/ID:</b> KV = only by key · Document = also by inner fields (indexing) · Wide-column = row key.</li>
+      <li><b>Watch out:</b> aggregates speed reads in <b>one direction only</b> — shape MUST match your most common access pattern.</li>
+    </ul>
+  </div>
+
+  <div class="foot-nav">
+    <button class="foot-btn" onclick="go('t2',null)"><span class="foot-dir">&larr; Back</span><span class="foot-label">Aggregate Data Models</span></button>
+    <button class="foot-btn next" onclick="go('t4',null)"><span class="foot-dir">Next &rarr;</span><span class="foot-label">Key-Value &amp; Document</span></button>
+  </div>
+</div>
+
+<!-- T4: KEY-VALUE AND DOCUMENT -->
+<div class="sec" id="t4">
+  <div class="t-eyebrow"><span class="unit-pill">Unit I</span>Topic 04</div>
+  <h1 class="t-title">Key-Value &amp; Document Models</h1>
+  <p class="t-intro">The two most-used NoSQL models. Both are aggregate-oriented, but they differ in how much the database actually "understands" about the data you store.</p>
+
+  <h2>Key-Value stores</h2>
+  <div class="box def"><div class="box-lbl">Definition</div><p>The simplest NoSQL model: the database stores (key, value) pairs. The key is unique; the value is an <strong>opaque blob</strong> — the database never looks inside it.</p></div>
+
+  <h3>How it works</h3>
+  <p>Only 3 operations matter: <code>GET(key)</code>, <code>PUT(key, value)</code>, <code>DELETE(key)</code>. The value is a black box — stored and returned, but never searched inside.</p>
+  <div class="codeblock">Key             &rarr; Value
+"user:1001"     &rarr; { name:"Amit", city:"Pune", age:28 }
+"session:xyz99" &rarr; { token:"abc", expires:"2025-01-01" }
+"product:P45"   &rarr; { name:"Laptop", price:55000, stock:12 }</div>
+
+  <h3>Strengths</h3>
+  <ul>
+    <li><strong>Extreme speed:</strong> O(1) lookup by key — fastest possible read</li>
+    <li><strong>Simple scaling:</strong> keys spread across nodes easily (consistent hashing)</li>
+    <li><strong>Flexible values:</strong> any data type — string, number, JSON, blob, list, set</li>
+  </ul>
+  <h3>Weaknesses</h3>
+  <ul>
+    <li><strong>No querying by value:</strong> can't ask "find users over 25" — only fetch by key</li>
+    <li><strong>App manages structure:</strong> all logic about the value's shape lives in your code, not the DB</li>
+    <li><strong>No relationships:</strong> no native way to link keys together</li>
+  </ul>
+  <div class="tags">
+    <span class="tag tag-t">Session management</span><span class="tag tag-t">Caching</span><span class="tag tag-t">Shopping carts</span><span class="tag tag-t">User preferences</span><span class="tag tag-t">Leaderboards</span><span class="tag tag-t">Rate limiting</span>
+  </div>
+  <p><strong>Examples:</strong> Redis, Amazon DynamoDB, Riak, Memcached</p>
+
+  <h2>Document stores</h2>
+  <div class="box def"><div class="box-lbl">Definition</div><p>Like key-value, but the value is a <strong>structured document</strong> (usually JSON/BSON). The database understands its internal shape, can index any field, and can query by any attribute.</p></div>
+
+  <h3>How it works</h3>
+  <p>Each record is a self-describing document. Documents in the same collection don't need identical fields (flexible schema). The database can index any field and run rich queries.</p>
+  <div class="codeblock">{
+  "_id": "BOOK-001",
+  "title": "NoSQL Distilled",
+  "authors": ["Fowler", "Sadalage"],
+  "year": 2012,
+  "publisher": { "name": "Addison-Wesley", "country": "USA" },
+  "tags": ["databases", "nosql", "architecture"],
+  "reviews": [
+    { "user": "u1", "rating": 5, "text": "Essential reading" }
+  ]
+}</div>
+
+  <h3>Key-value vs document — the difference that matters</h3>
+  <div class="twrap"><table>
+    <tr><th>Point</th><th>Key-Value</th><th>Document</th></tr>
+    <tr><td>DB understands value structure?</td><td>No — opaque blob</td><td>Yes — parsed &amp; indexed</td></tr>
+    <tr><td>Query by value fields?</td><td>No</td><td>Yes — rich query language</td></tr>
+    <tr><td>Partial updates?</td><td>Usually replace whole value</td><td>Update just one field</td></tr>
+    <tr><td>Indexing</td><td>Key only</td><td>Any field inside</td></tr>
+    <tr><td>Speed</td><td>Fastest (no parsing)</td><td>Very fast (indexed)</td></tr>
+    <tr><td>Examples</td><td>Redis, DynamoDB, Riak</td><td>MongoDB, CouchDB, Firestore</td></tr>
+  </table></div>
+
+  <h3>Strengths of document stores</h3>
+  <ul>
+    <li>Rich queries on document content — filter, sort, project on any field</li>
+    <li>Flexible schema — different documents, different fields, same collection</li>
+    <li>Nested objects/arrays fit naturally — great for hierarchical data</li>
+    <li>Scales horizontally by sharding on document key</li>
+  </ul>
+  <div class="tags">
+    <span class="tag tag-g">Product catalogues</span><span class="tag tag-g">User profiles</span><span class="tag tag-g">Content management</span><span class="tag tag-g">Event logging</span><span class="tag tag-g">E-commerce orders</span><span class="tag tag-g">Mobile app backends</span>
+  </div>
+
+  <div class="box tip"><div class="box-lbl">Exam tip</div><p>The line examiners test most: key-value treats the value as an opaque blob (no querying by content); document stores understand the structure and support rich queries + indexing on any field. Both are aggregate-oriented and scale horizontally — document stores just handle complex queries better.</p></div>
+
+  <div class="cram">
+    <div class="cram-lbl">⚡ Quick Recall — cram this</div>
+    <div class="hook"><b>Memory hook:</b> <span class="mnem">KV = blind box</span> (DB can't see inside) · <span class="mnem">Document = glass box</span> (DB sees & indexes inside).</div>
+    <ul>
+      <li><b>Key-Value:</b> (key→value), value = <b>opaque blob</b>; only GET / PUT / DELETE.</li>
+      <li><b>KV strengths:</b> O(1) speed · easy scaling (consistent hashing) · flexible values. <b>Weaknesses:</b> no query by value · app manages structure · no relationships. <b>Uses:</b> sessions, caching, carts, prefs, leaderboards, rate-limiting. <b>Eg:</b> Redis, DynamoDB, Riak, Memcached.</li>
+      <li><b>Document:</b> value = structured JSON/BSON; DB understands shape, indexes any field, rich queries.</li>
+      <li><b>Doc strengths:</b> rich queries · flexible schema · nested data · sharding. <b>Uses:</b> catalogues, profiles, CMS, logging, orders, mobile backends. <b>Eg:</b> MongoDB, CouchDB, Firestore.</li>
+      <li><b>The line examiners test:</b> KV = opaque blob, no query by content; Document = understands structure, queries + indexes any field. Both aggregate-oriented & scale horizontally.</li>
+    </ul>
+  </div>
+
+  <div class="foot-nav">
+    <button class="foot-btn" onclick="go('t3',null)"><span class="foot-dir">&larr; Back</span><span class="foot-label">Aggregates</span></button>
+    <button class="foot-btn next" onclick="go('t5',null)"><span class="foot-dir">Next &rarr;</span><span class="foot-label">Relationships</span></button>
+  </div>
+</div>
+<!-- T5: RELATIONSHIPS -->
+<div class="sec" id="t5">
+  <div class="t-eyebrow"><span class="unit-pill">Unit II</span>Topic 05</div>
+  <h1 class="t-title">Relationships in NoSQL</h1>
+  <p class="t-intro">RDBMS links things with foreign keys + joins. NoSQL avoids joins, so it handles relationships completely differently. Know the 2 strategies and their trade-offs well.</p>
+
+  <h2>The join problem</h2>
+  <p>NoSQL spreads data across many nodes. A join needs to combine data possibly living on different nodes — cross-node joins are very expensive (network delay &times; rows). NoSQL avoids joins with 2 strategies: <strong>embedding</strong> and <strong>referencing</strong>.</p>
+
+  <h2>Strategy 1 — Embedding (denormalisation)</h2>
+  <p>Put the related data directly inside the parent document. No join needed — everything's already together.</p>
+  <div class="codeblock">// Order with embedded line items (no join needed)
+{
+  "_id": "ORD-001",
+  "customer_name": "Sunita Roy",
+  "items": [
+    { "product": "Book A", "qty": 2, "price": 199 },
+    { "product": "Book B", "qty": 1, "price": 349 }
+  ]
+}</div>
+  <p><strong>Embed when:</strong> data is always read with the parent, has an "owns/contains" relationship, doesn't need to exist on its own.</p>
+  <p><strong>Trade-off:</strong> if embedded data changes (e.g. product price), you must update it everywhere it's duplicated — risk of inconsistency.</p>
+
+  <h2>Strategy 2 — Referencing (ID-based linking)</h2>
+  <p>Store just the ID of the related aggregate, fetch it separately when needed.</p>
+  <div class="codeblock">// Order referencing product IDs (2 queries needed)
+{
+  "_id": "ORD-001",
+  "customer_id": "CUST-101",   &larr; reference, not embedded
+  "items": [
+    { "product_id": "PROD-A", "qty": 2 },
+    { "product_id": "PROD-B", "qty": 1 }
+  ]
+}</div>
+  <p><strong>Reference when:</strong> data is large, changes often, is shared across many aggregates, or needs independent querying.</p>
+  <p><strong>Trade-off:</strong> needs multiple round trips (an "application-side join") — more network calls, more latency.</p>
+
+  <h2>Embedding vs Referencing — quick decision guide</h2>
+  <div class="twrap"><table>
+    <tr><th>Factor</th><th>Favours Embedding</th><th>Favours Referencing</th></tr>
+    <tr><td>Access pattern</td><td>Always read together</td><td>Read separately</td></tr>
+    <tr><td>Update frequency</td><td>Rarely changes</td><td>Changes often</td></tr>
+    <tr><td>Ownership</td><td>Child "belongs to" parent</td><td>Child is independent</td></tr>
+    <tr><td>Cardinality</td><td>One-to-few</td><td>One-to-many / many-to-many</td></tr>
+    <tr><td>Size</td><td>Small embedded data</td><td>Large child data</td></tr>
+  </table></div>
+
+  <h2>Many-to-many relationships</h2>
+  <p>RDBMS uses a junction table. NoSQL just stores an array of IDs on one or both sides — and the application must keep both arrays in sync.</p>
+  <div class="codeblock">// Student has many courses; Course has many students
+Student: { _id: "S1", name: "Arjun", course_ids: ["C1","C2","C3"] }
+Course:  { _id: "C1", name: "NoSQL", student_ids: ["S1","S2"] }
+// App must keep both arrays in sync</div>
+
+  <div class="box tip"><div class="box-lbl">Exam tip</div><p>Cover both strategies with a code example each, plus the decision table. Core insight: NoSQL doesn't join — it either <strong>pre-joins via embedding</strong> or does an <strong>application-side join via referencing</strong>. Both are trade-offs, not perfect solutions.</p></div>
+
+  <div class="cram">
+    <div class="cram-lbl">⚡ Quick Recall — cram this</div>
+    <div class="hook"><b>Memory hook:</b> NoSQL never joins → it either <span class="mnem">EMBEDS</span> (pre-join) or <span class="mnem">REFERENCES</span> (app-side join).</div>
+    <ul>
+      <li><b>Join problem:</b> cross-node joins = network delay × rows = very expensive.</li>
+      <li><b>Embedding (denormalise):</b> related data inside parent, no join. <b>Embed when:</b> read together, owns/contains, no standalone life. <b>Trade-off:</b> duplicated data → update everywhere → inconsistency risk.</li>
+      <li><b>Referencing (store ID):</b> fetch separately. <b>Reference when:</b> large, changes often, shared, needs independent query. <b>Trade-off:</b> multiple round trips = app-side join → latency.</li>
+      <li><b>Decision table:</b> read-together / rarely-changes / child belongs-to / one-to-few / small → <b>embed</b>; opposite → <b>reference</b>.</li>
+      <li><b>Many-to-many:</b> array of IDs on one/both sides; <b>app must keep both arrays in sync</b> (no junction table).</li>
+    </ul>
+  </div>
+
+  <div class="foot-nav">
+    <button class="foot-btn" onclick="go('t4',null)"><span class="foot-dir">&larr; Back</span><span class="foot-label">Key-Value &amp; Document</span></button>
+    <button class="foot-btn next" onclick="go('t6',null)"><span class="foot-dir">Next &rarr;</span><span class="foot-label">Graph Databases</span></button>
+  </div>
+</div>
+
+<!-- T6: GRAPH DATABASES -->
+<div class="sec" id="t6">
+  <div class="t-eyebrow"><span class="unit-pill">Unit II</span>Topic 06</div>
+  <h1 class="t-title">Graph Databases</h1>
+  <p class="t-intro">Built for data where the relationships ARE the value — social networks, recommendations, fraud rings, knowledge graphs.</p>
+
+  <div class="box def"><div class="box-lbl">Definition</div><p>A graph database stores data as <strong>nodes</strong> (entities), <strong>edges</strong> (relationships), and <strong>properties</strong>. Unlike other NoSQL types, the relationship itself is stored explicitly and is fast to traverse.</p></div>
+
+  <h2>3 core components</h2>
+  <div class="cards">
+    <div class="card"><div class="card-title">Nodes</div><p>Entities — people, products, places. Have a label (type) + properties. <em>Eg:</em> Person {name:"Arjun", age:22}</p></div>
+    <div class="card"><div class="card-title">Edges</div><p>Connect 2 nodes, represent a relationship. Directed, typed, can carry properties. <em>Eg:</em> (Arjun)-[FOLLOWS]&rarr;(Priya)</p></div>
+    <div class="card"><div class="card-title">Properties</div><p>Key-value pairs on nodes and edges — store the actual data. <em>Eg:</em> {weight:5, created_at:"2024"}</p></div>
+  </div>
+
+  <h2>Why graphs beat RDBMS for connected data</h2>
+  <p>In RDBMS, finding "friends of friends of Arjun" needs a multi-level self-join — slows down fast as depth grows. In a graph database, it's just a traversal starting at Arjun's node, following edges outward. Speed depends only on <strong>depth &times; branching factor</strong> — basically constant, no matter how big the whole database is.</p>
+
+  <h2>Property graph model</h2>
+  <div class="codeblock">// Nodes
+(u1:Person {name:"Arjun", city:"Kolkata"})
+(u2:Person {name:"Priya", city:"Mumbai"})
+(p1:Product {name:"NoSQL Book", price:450})
+
+// Edges
+(u1)-[:FOLLOWS {since:"2023-01"}]->(u2)
+(u1)-[:PURCHASED {date:"2024-03-10"}]->(p1)
+(u2)-[:REVIEWED {rating:5}]->(p1)</div>
+
+  <h2>Querying with Cypher (Neo4j)</h2>
+  <div class="codeblock">// Find products purchased by friends of Arjun
+MATCH (arjun:Person {name:"Arjun"})
+      -[:FOLLOWS]->(friend)
+      -[:PURCHASED]->(product)
+RETURN friend.name, product.name</div>
+
+  <h2>Best use cases</h2>
+  <div class="twrap"><table>
+    <tr><th>Use case</th><th>Why graph is ideal</th></tr>
+    <tr><td>Social networks</td><td>Friend-of-friend queries, communities, influence</td></tr>
+    <tr><td>Recommendations</td><td>"Users who bought X also bought Y" traversal</td></tr>
+    <tr><td>Fraud detection</td><td>Spot fraud rings via shared accounts/devices</td></tr>
+    <tr><td>Knowledge graphs</td><td>Google Knowledge Graph, Wikidata</td></tr>
+    <tr><td>Network topology</td><td>IT infra dependencies, impact analysis</td></tr>
+    <tr><td>Supply chains</td><td>Trace products through multi-hop supplier graphs</td></tr>
+  </table></div>
+
+  <div class="tags">
+    <span class="tag tag-v">Neo4j (most popular)</span><span class="tag tag-v">Amazon Neptune</span><span class="tag tag-v">JanusGraph</span><span class="tag tag-v">ArangoDB</span><span class="tag tag-v">TigerGraph</span>
+  </div>
+
+  <div class="box note"><p><strong>Graph databases are aggregate-ignorant</strong> — no aggregate model. Their core interest is the relationship (edge), not a self-contained document. That's why they sit outside the 3 aggregate-oriented families.</p></div>
+
+  <div class="box tip"><div class="box-lbl">Exam tip</div><p>Know node/edge/property with examples. Key argument: RDBMS multi-level joins get exponentially expensive; graph traversal stays cheap. Always mention Neo4j + Cypher. Use the friend-of-friend example — examiners know it well.</p></div>
+
+  <div class="cram">
+    <div class="cram-lbl">⚡ Quick Recall — cram this</div>
+    <div class="hook"><b>Memory hook:</b> <span class="mnem">The relationship IS the data.</span> Traversal, not joins. Always say <b>Neo4j + Cypher</b> + friend-of-friend.</div>
+    <ul>
+      <li><b>3 components:</b> <b>Nodes</b> (entities + label + properties) · <b>Edges</b> (relationship — directed, typed, can carry props) · <b>Properties</b> (key-value on both nodes & edges).</li>
+      <li><b>Beats RDBMS:</b> "friends of friends" = multi-level self-join (blows up with depth) vs graph <b>traversal</b> = depth × branching factor → basically constant, independent of total DB size.</li>
+      <li><b>Use cases:</b> social networks · recommendations · fraud detection (rings) · knowledge graphs · network topology · supply chains.</li>
+      <li><b>Eg:</b> Neo4j (most popular), Amazon Neptune, JanusGraph, ArangoDB, TigerGraph.</li>
+      <li><b>Aggregate-IGNORANT</b> — cares about edges, not self-contained docs → sits outside the 3 aggregate families.</li>
+    </ul>
+  </div>
+
+  <div class="foot-nav">
+    <button class="foot-btn" onclick="go('t5',null)"><span class="foot-dir">&larr; Back</span><span class="foot-label">Relationships</span></button>
+    <button class="foot-btn next" onclick="go('t7',null)"><span class="foot-dir">Next &rarr;</span><span class="foot-label">Schemaless Databases</span></button>
+  </div>
+</div>
+
+<!-- T7: SCHEMALESS -->
+<div class="sec" id="t7">
+  <div class="t-eyebrow"><span class="unit-pill">Unit II</span>Topic 07</div>
+  <h1 class="t-title">Schemaless Databases</h1>
+  <p class="t-intro">One of NoSQL's most advertised — and most misunderstood — features. "Schemaless" doesn't mean no structure; it means the database doesn't enforce it.</p>
+
+  <div class="box def"><div class="box-lbl">Definition</div><p>A schemaless database doesn't need a predefined schema before you insert data. Each record can have different fields, and you can add new fields to one record without changing any central schema definition.</p></div>
+
+  <h2>Why RDBMS schemas can be limiting</h2>
+  <ul>
+    <li>Every row must have the exact same columns — a shirt (size, colour) and a laptop (processor, RAM) get forced into one sparse table full of NULLs</li>
+    <li><code>ALTER TABLE</code> on a live table with billions of rows can take hours/days, blocking production</li>
+    <li>Fast product iteration (new fields every sprint) is painfully slow with schema migrations</li>
+  </ul>
+
+  <h2>How schemaless actually works</h2>
+  <div class="codeblock">// All 3 documents live in the same "products" collection
+// No schema enforced — different fields per document
+{ "_id": 1, "type": "shirt",  "colour": "blue", "size": "M" }
+{ "_id": 2, "type": "laptop", "brand": "Dell", "ram_gb": 16, "price": 55000 }
+{ "_id": 3, "type": "book",   "title": "NoSQL Distilled", "pages": 192 }</div>
+
+  <div class="box warn"><div class="box-lbl">Common mistake to avoid</div><p>"Schemaless" does <strong>NOT</strong> mean no schema exists. The schema still exists — just implicit, hidden inside your application code. If your code expects <code>user.email</code> to always be a string, that's still a schema — it's just not enforced by the database, which makes it invisible and potentially inconsistent across code versions.</p></div>
+
+  <h2>Advantages</h2>
+  <ul>
+    <li><strong>Agile development:</strong> add new fields with no migration — just start writing them</li>
+    <li><strong>Mixed data types:</strong> different document "shapes" can live in the same collection</li>
+    <li><strong>No downtime migrations:</strong> no table locks, no maintenance windows</li>
+    <li><strong>Sparse data is efficient:</strong> only fields with actual values are stored — no wasted NULL columns</li>
+  </ul>
+  <h2>Disadvantages / risks</h2>
+  <ul>
+    <li><strong>No database-level validation:</strong> a typo in a field name silently creates a new field instead of erroring</li>
+    <li><strong>Implicit schema drift:</strong> different app code versions may use different field names/types for the same idea</li>
+    <li><strong>Harder queries:</strong> querying across documents with different shapes needs extra handling of missing fields</li>
+    <li><strong>Documentation burden:</strong> no schema file means you must read the code to know what data should look like</li>
+  </ul>
+  <p><strong>Mitigation:</strong> modern document DBs offer optional schema validation (MongoDB's JSON Schema validation, CouchDB's validate_doc_update) — you can opt in to validation where you need it, getting the best of both worlds.</p>
+
+  <div class="box tip"><div class="box-lbl">Exam tip</div><p>Standard 5-mark question. Key insight: schema still exists, just in app code, not the database. Advantages: agility, mixed data, no migration downtime. Disadvantages: no validation, schema drift, implicit inconsistency.</p></div>
+
+  <div class="cram">
+    <div class="cram-lbl">⚡ Quick Recall — cram this</div>
+    <div class="hook"><b>Memory hook (the killer line):</b> <span class="mnem">"Schemaless ≠ no schema."</span> The schema still exists — hidden in your <b>app code</b>, just not enforced by the DB.</div>
+    <ul>
+      <li><b>Def:</b> no predefined schema; each record can have different fields; add new fields freely, no central change.</li>
+      <li><b>RDBMS limits:</b> every row = same columns (sparse NULLs) · ALTER on billions of rows = hours/lock · slow product iteration.</li>
+      <li><b>Advantages:</b> agile dev (no migration) · mixed data shapes in one collection · no-downtime migrations · sparse data efficient (no NULL waste).</li>
+      <li><b>Disadvantages:</b> no DB-level validation (typo = silent new field) · schema drift across code versions · harder cross-doc queries · documentation burden.</li>
+      <li><b>Mitigation:</b> opt-in validation — MongoDB JSON Schema, CouchDB validate_doc_update.</li>
+    </ul>
+  </div>
+
+  <div class="foot-nav">
+    <button class="foot-btn" onclick="go('t6',null)"><span class="foot-dir">&larr; Back</span><span class="foot-label">Graph Databases</span></button>
+    <button class="foot-btn next" onclick="go('t8',null)"><span class="foot-dir">Next &rarr;</span><span class="foot-label">Materialized Views</span></button>
+  </div>
+</div>
+
+<!-- T8: MATERIALIZED VIEWS -->
+<div class="sec" id="t8">
+  <div class="t-eyebrow"><span class="unit-pill">Unit II</span>Topic 08</div>
+  <h1 class="t-title">Materialized Views</h1>
+  <p class="t-intro">Since NoSQL avoids real-time joins, it uses materialized views instead — precomputed, stored answers to common queries — to serve reads fast.</p>
+
+  <div class="box def"><div class="box-lbl">Definition</div><p>A materialized view is a query result that's <strong>actually stored</strong> (not recomputed each time), refreshed either instantly on every write (<strong>eager</strong>) or on a schedule (<strong>lazy</strong>). Reads become instant, at the cost of extra write-time work.</p></div>
+
+  <h2>Why NoSQL needs them</h2>
+  <p>Say a social app's main aggregate is User (with posts embedded). A common query: "show all posts tagged #nosql across all users" — this means scanning every single user aggregate. Slow! This is a "cross-aggregate query."</p>
+  <p><strong>Fix:</strong> maintain a separate, pre-built "posts by tag" structure — a materialized view — updated every time a post is created/tagged.</p>
+
+  <h2>Eager vs lazy materialisation</h2>
+  <div class="cards">
+    <div class="card"><div class="card-title">Eager (write-time)</div><p>View updates instantly when source data changes. Reads always current. Writes slower (more work per write). Used for: dashboards, leaderboards.</p></div>
+    <div class="card"><div class="card-title">Lazy (read-time/periodic)</div><p>View recomputed on a schedule (e.g. hourly). Reads may be slightly stale. Writes are fast. Used for: analytics reports, summaries.</p></div>
+  </div>
+
+  <h2>A NoSQL design pattern — "one table per query"</h2>
+  <p>Especially common in Cassandra: design a separate table/collection for <strong>each distinct query</strong> you need, even if it means duplicating data.</p>
+  <div class="codeblock">// Primary aggregate: Orders stored by order_id
+orders_by_id: { order_id, customer_id, items, date, status }
+
+// View 1: Orders by customer (for "my orders" page)
+orders_by_customer: { customer_id, order_id, date, status }
+
+// View 2: Orders by date (for daily report)
+orders_by_date: { date, order_id, customer_id, total }
+
+// On order creation: write to ALL THREE at once</div>
+
+  <h2>Link to map-reduce</h2>
+  <p>In large systems (Hadoop, CouchDB), materialized views are often built using <strong>map-reduce jobs</strong> that scan the whole dataset and store aggregated results. This is "batch materialisation" — views rebuilt periodically.</p>
+
+  <h2>Trade-offs</h2>
+  <div class="twrap"><table>
+    <tr><th>Point</th><th>Without views</th><th>With views</th></tr>
+    <tr><td>Read speed</td><td>Slow (scan/join at query time)</td><td>Fast (precomputed)</td></tr>
+    <tr><td>Write speed</td><td>Fast (write once)</td><td>Slower (update multiple views)</td></tr>
+    <tr><td>Storage cost</td><td>Low</td><td>Higher (data duplicated)</td></tr>
+    <tr><td>Freshness</td><td>Always current</td><td>May be stale (lazy) or real-time (eager)</td></tr>
+  </table></div>
+
+  <div class="box tip"><div class="box-lbl">Exam tip</div><p>This topic bridges data modelling and processing. Always cover: definition, eager vs lazy, and the core trade-off (faster reads, slower writes, more storage). The Cassandra "one table per query" pattern is the best concrete example to quote.</p></div>
+
+  <div class="cram">
+    <div class="cram-lbl">⚡ Quick Recall — cram this</div>
+    <div class="hook"><b>Memory hook:</b> <span class="mnem">Pre-cook the answer.</span> Trade extra write-work for instant reads (NoSQL can't join live).</div>
+    <ul>
+      <li><b>Def:</b> a query result that is <b>actually stored</b> (not recomputed); refreshed <b>eager</b> (every write) or <b>lazy</b> (on schedule).</li>
+      <li><b>Why:</b> cross-aggregate queries (e.g. all posts tagged #nosql) scan every aggregate = slow → keep a prebuilt structure updated on write.</li>
+      <li><b>Eager (write-time):</b> always current, slower writes — dashboards, leaderboards. <b>Lazy (periodic):</b> may be stale, fast writes — analytics, summaries.</li>
+      <li><b>Pattern "one table per query"</b> (Cassandra): one table/collection per query, duplicate data, write to ALL on creation.</li>
+      <li><b>Map-reduce link:</b> big systems (Hadoop, CouchDB) build "batch" views via map-reduce jobs.</li>
+      <li><b>Trade-off:</b> faster reads · slower writes · more storage (duplication) · freshness varies (eager=real-time, lazy=stale).</li>
+    </ul>
+  </div>
+
+  <div class="foot-nav">
+    <button class="foot-btn" onclick="go('t7',null)"><span class="foot-dir">&larr; Back</span><span class="foot-label">Schemaless Databases</span></button>
+    <button class="foot-btn next" onclick="go('t9',null)"><span class="foot-dir">Next &rarr;</span><span class="foot-label">Distribution Models</span></button>
+  </div>
+</div>
+<!-- T9: DISTRIBUTION MODELS -->
+<div class="sec" id="t9">
+  <div class="t-eyebrow"><span class="unit-pill">Unit III</span>Topic 09</div>
+  <h1 class="t-title">Distribution Models</h1>
+  <p class="t-intro">Distribution — spreading data across many machines — is THE reason NoSQL exists. Two basic strategies, often combined. Get this topic solid; everything after builds on it.</p>
+
+  <h2>Why distribute at all?</h2>
+  <p>One machine has hard limits on storage and speed. Once your data or traffic outgrows a single machine, you must spread across many. There are 2 separate axes:</p>
+  <div class="cards">
+    <div class="box def" style="margin:0"><div class="box-lbl">Sharding (horizontal partitioning)</div><p>Split data across nodes — each node holds a <strong>different slice</strong> of the data. Each piece lives on exactly one main node. Boosts write scale and storage capacity.</p></div>
+    <div class="box tip" style="margin:0"><div class="box-lbl">Replication</div><p>Copy the <strong>same data</strong> onto multiple nodes. Boosts read scale and fault tolerance — if one node dies, replicas take over.</p></div>
+  </div>
+
+  <h2>CAP Theorem — the rule that governs everything here</h2>
+  <div class="box def"><div class="box-lbl">CAP Theorem (Brewer, 2000)</div><p>In a distributed system you can guarantee <strong>only 2 of these 3</strong> at once:</p>
+  <p><strong>C</strong>onsistency — every read gets the latest write (or an error)<br><strong>A</strong>vailability — every request gets a response (might not be the newest data)<br><strong>P</strong>artition tolerance — system survives network splits between nodes</p>
+  <p>Since network partitions are unavoidable in the real world, the real choice is always <strong>C vs A</strong> during a partition.</p></div>
+
+  <h2>CAP trade-off — examples to remember</h2>
+  <div class="twrap"><table>
+    <tr><th>Choice</th><th>What it means</th><th>Examples</th></tr>
+    <tr><td><strong>CP</strong> (Consistency + Partition)</td><td>During a split, refuse requests instead of risking stale data</td><td>HBase, MongoDB (strong mode), ZooKeeper</td></tr>
+    <tr><td><strong>AP</strong> (Availability + Partition)</td><td>During a split, answer with possibly stale data rather than refuse</td><td>Cassandra, CouchDB, DynamoDB, Riak</td></tr>
+    <tr><td><strong>CA</strong> (Consistency + Availability)</td><td>Only possible with NO partitions — single-node systems</td><td>Traditional RDBMS (single node)</td></tr>
+  </table></div>
+
+  <div class="box tip"><div class="box-lbl">Exam tip</div><p>CAP theorem is one of the most-asked concepts in this whole subject. Memorise C/A/P. Since real systems must tolerate P, the real choice is C vs A. CP = sacrifices availability; AP = sacrifices strict consistency. Always give 2 database examples per category.</p></div>
+
+  <div class="cram">
+    <div class="cram-lbl">⚡ Quick Recall — cram this</div>
+    <div class="hook"><b>Memory hook:</b> Two axes — <span class="mnem">SHARD = different slices, REPLICATE = same copies.</span> CAP = <b>pick 2 of 3</b>; since P is forced, real fight is <b>C vs A</b>.</div>
+    <ul>
+      <li><b>Sharding</b> (horizontal partition): each node holds a <i>different</i> slice, one home node → scales <b>writes + storage</b>.</li>
+      <li><b>Replication:</b> same data copied to many nodes → scales <b>reads + fault tolerance</b>.</li>
+      <li><b>CAP (Brewer 2000):</b> <b>C</b>onsistency (latest read or error) · <b>A</b>vailability (always responds, maybe stale) · <b>P</b>artition tolerance (survives network split). Only 2 at once.</li>
+      <li><b>CP</b> = refuse during split → HBase, MongoDB (strong), ZooKeeper. <b>AP</b> = serve stale during split → Cassandra, CouchDB, DynamoDB, Riak. <b>CA</b> = only single-node, no partitions → traditional RDBMS.</li>
+    </ul>
+  </div>
+
+  <div class="foot-nav">
+    <button class="foot-btn" onclick="go('t8',null)"><span class="foot-dir">&larr; Back</span><span class="foot-label">Materialized Views</span></button>
+    <button class="foot-btn next" onclick="go('t10',null)"><span class="foot-dir">Next &rarr;</span><span class="foot-label">Sharding</span></button>
+  </div>
+</div>
+
+<!-- T10: SHARDING -->
+<div class="sec" id="t10">
+  <div class="t-eyebrow"><span class="unit-pill">Unit III</span>Topic 10</div>
+  <h1 class="t-title">Sharding</h1>
+  <p class="t-intro">Sharding splits data horizontally across nodes so each one holds a different slice. It's the main tool for scaling storage and write throughput.</p>
+
+  <div class="box def"><div class="box-lbl">Definition</div><p>Sharding (horizontal partitioning) = splitting a big dataset into smaller chunks (<strong>shards</strong>), each stored on a different server. All shards together = the full dataset, but each shard only holds a part.</p></div>
+
+  <h2>Why shard?</h2>
+  <ul>
+    <li><strong>Storage:</strong> one node can hold only so much. N shards = N&times; capacity</li>
+    <li><strong>Write throughput:</strong> writes to different shards run in parallel on different nodes &mdash; ideally N&times; faster writes</li>
+    <li><strong>Read throughput:</strong> reads on different shards can run in parallel too (though replication is the main read-scaling tool)</li>
+  </ul>
+
+  <h2>3 sharding strategies</h2>
+  <h3>1. Range-based sharding</h3>
+  <p>Data split by a continuous range of the shard key. Shard 1 = keys A&ndash;M, Shard 2 = N&ndash;Z.</p>
+  <div class="codeblock">Shard 1: user_id  1       &rarr; 1,000,000
+Shard 2: user_id  1,000,001 &rarr; 2,000,000
+Shard 3: user_id  2,000,001 &rarr; 3,000,000</div>
+  <p><strong>Pro:</strong> range queries are efficient (all records in a range share a shard). <strong>Con:</strong> hotspot risk — sequential writes can all hit the same shard.</p>
+
+  <h3>2. Hash-based sharding</h3>
+  <p>The shard key gets hashed, and that hash decides the shard. Spreads data evenly &mdash; avoids hotspots.</p>
+  <div class="codeblock">shard_id = hash(user_id) % number_of_shards
+// user_id=1001 &rarr; hash &rarr; 2  &rarr; goes to Shard 2
+// user_id=1002 &rarr; hash &rarr; 0  &rarr; goes to Shard 0</div>
+  <p><strong>Pro:</strong> uniform spread, no hotspots. <strong>Con:</strong> range queries need to hit ALL shards (scatter-gather).</p>
+
+  <h3>3. Directory-based sharding</h3>
+  <p>A central lookup table maps each key (or range) to a specific shard. Very flexible — any key can map to any shard.</p>
+  <p><strong>Pro:</strong> maximum flexibility. <strong>Con:</strong> the lookup table is a single point of failure/bottleneck if not designed carefully.</p>
+
+  <h2>Consistent hashing</h2>
+  <p>Used by DynamoDB, Cassandra, Riak. Nodes and keys both sit on a virtual "ring." Each key belongs to the nearest node clockwise. Adding/removing nodes only redistributes the adjacent ring segment — far less rebalancing work.</p>
+
+  <h2>Challenges of sharding</h2>
+  <ul>
+    <li><strong>Cross-shard queries:</strong> need querying all relevant shards and merging (scatter-gather) — expensive</li>
+    <li><strong>Joins across shards:</strong> nearly impossible efficiently — confirms why NoSQL skips joins</li>
+    <li><strong>Rebalancing:</strong> adding shards means migrating data — disruptive without consistent hashing</li>
+    <li><strong>Hotspots:</strong> bad shard key choice can overload one shard</li>
+  </ul>
+
+  <div class="box tip"><div class="box-lbl">Exam tip</div><p>Know all 3 strategies (range, hash, directory) with pros/cons. Consistent hashing matters a lot — explain it as a "virtual ring" where each node owns a segment. Key trade-off: hash sharding = uniform data but kills range queries; range sharding = good range queries but hotspot risk.</p></div>
+
+  <div class="cram">
+    <div class="cram-lbl">⚡ Quick Recall — cram this</div>
+    <div class="hook"><b>Memory hook:</b> <span class="mnem">Hash = even spread but kills range queries; Range = good range queries but hotspots.</span></div>
+    <ul>
+      <li><b>Def:</b> split dataset into <b>shards</b> on different servers; all shards together = full data, each holds only a part.</li>
+      <li><b>Why:</b> storage N× · write throughput N× (parallel) · read parallelism too.</li>
+      <li><b>3 strategies:</b> <b>Range</b> (A–M / N–Z; pro = range queries, con = hotspot on sequential writes) · <b>Hash</b> (hash(key)%N; pro = uniform/no hotspot, con = range query hits ALL = scatter-gather) · <b>Directory</b> (lookup table; pro = flexible, con = single point of failure).</li>
+      <li><b>Consistent hashing</b> (DynamoDB, Cassandra, Riak): nodes + keys on a <b>virtual ring</b>, key → nearest node clockwise; add/remove node only shifts the adjacent segment (less rebalancing).</li>
+      <li><b>Challenges:</b> cross-shard queries (scatter-gather) · joins across shards ~impossible · rebalancing migration · hotspots from bad shard key.</li>
+    </ul>
+  </div>
+
+  <div class="foot-nav">
+    <button class="foot-btn" onclick="go('t9',null)"><span class="foot-dir">&larr; Back</span><span class="foot-label">Distribution Models</span></button>
+    <button class="foot-btn next" onclick="go('t11',null)"><span class="foot-dir">Next &rarr;</span><span class="foot-label">Master-Slave Replication</span></button>
+  </div>
+</div>
+
+<!-- T11: MASTER-SLAVE -->
+<div class="sec" id="t11">
+  <div class="t-eyebrow"><span class="unit-pill">Unit III</span>Topic 11</div>
+  <h1 class="t-title">Master-Slave Replication</h1>
+  <p class="t-intro">The most common replication style. One node owns all writes; the rest are read-only copies. Simple, well understood, great for read-heavy apps.</p>
+
+  <div class="box def"><div class="box-lbl">Definition</div><p>One node (<strong>master/primary</strong>) takes all writes and pushes changes to one or more <strong>slave nodes</strong> (replicas), which serve reads but never accept writes.</p></div>
+
+  <h2>How it works — 4 steps</h2>
+  <ol>
+    <li>All writes go to the <strong>master only</strong></li>
+    <li>Master logs the write in a replication log (change log / oplog)</li>
+    <li>Each slave reads that log and applies the same changes to its own copy (<strong>replication lag</strong> = the delay before this happens)</li>
+    <li>Reads can be served by any slave (or the master) — spreads out the read load</li>
+  </ol>
+
+  <div class="diagram">
+    <svg viewBox="0 0 580 150" xmlns="http://www.w3.org/2000/svg" style="width:100%;max-width:580px">
+      <rect x="20" y="45" width="130" height="62" rx="9" fill="rgba(79,211,196,0.1)" stroke="#4FD3C4" stroke-width="1.3"/>
+      <text x="85" y="72" text-anchor="middle" font-size="13" font-weight="600" fill="#CFEFEA" font-family="IBM Plex Mono, monospace">Master</text>
+      <text x="85" y="89" text-anchor="middle" font-size="10.5" fill="#8FD8CF" font-family="IBM Plex Mono, monospace">Reads + Writes</text>
+      <rect x="240" y="20" width="130" height="55" rx="9" fill="rgba(242,177,84,0.08)" stroke="#F2B154" stroke-width="1.2"/>
+      <text x="305" y="45" text-anchor="middle" font-size="13" font-weight="600" fill="#F5DDB3" font-family="IBM Plex Mono, monospace">Slave 1</text>
+      <text x="305" y="62" text-anchor="middle" font-size="10.5" fill="#E0BD85" font-family="IBM Plex Mono, monospace">Reads only</text>
+      <rect x="240" y="95" width="130" height="55" rx="9" fill="rgba(242,177,84,0.08)" stroke="#F2B154" stroke-width="1.2"/>
+      <text x="305" y="120" text-anchor="middle" font-size="13" font-weight="600" fill="#F5DDB3" font-family="IBM Plex Mono, monospace">Slave 2</text>
+      <text x="305" y="137" text-anchor="middle" font-size="10.5" fill="#E0BD85" font-family="IBM Plex Mono, monospace">Reads only</text>
+      <rect x="450" y="20" width="120" height="55" rx="9" fill="rgba(242,177,84,0.08)" stroke="#F2B154" stroke-width="1.2"/>
+      <text x="510" y="45" text-anchor="middle" font-size="13" font-weight="600" fill="#F5DDB3" font-family="IBM Plex Mono, monospace">Slave 3</text>
+      <text x="510" y="62" text-anchor="middle" font-size="10.5" fill="#E0BD85" font-family="IBM Plex Mono, monospace">Reads only</text>
+      <line x1="150" y1="62" x2="240" y2="48" stroke="#4FD3C4" stroke-width="1.6" marker-end="url(#arr1)"/>
+      <line x1="150" y1="85" x2="240" y2="120" stroke="#4FD3C4" stroke-width="1.6" marker-end="url(#arr1)"/>
+      <line x1="370" y1="48" x2="450" y2="48" stroke="#4FD3C4" stroke-width="1.6" marker-end="url(#arr1)"/>
+      <defs><marker id="arr1" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto"><path d="M0,0 L0,6 L7,3 z" fill="#4FD3C4"/></marker></defs>
+      <text x="195" y="40" text-anchor="middle" font-size="10" fill="#4FD3C4" font-family="IBM Plex Mono, monospace">replicate</text>
+      <text x="410" y="40" text-anchor="middle" font-size="10" fill="#4FD3C4" font-family="IBM Plex Mono, monospace">cascade</text>
+    </svg>
+  </div>
+
+  <h2>Synchronous vs asynchronous replication</h2>
+  <div class="cards">
+    <div class="card"><div class="card-title">Synchronous</div><p>Master waits for all/quorum slaves to confirm before telling the client "done." No data loss, but higher write latency (network round trip to all slaves).</p></div>
+    <div class="card"><div class="card-title">Asynchronous</div><p>Master confirms to client immediately, replicates in background. Lower latency, but risk: if master crashes before slaves catch up, some writes are lost (replication lag problem).</p></div>
+  </div>
+
+  <h2>Advantages</h2>
+  <ul>
+    <li><strong>Read scaling:</strong> add more slaves for more read capacity — great for read-heavy apps</li>
+    <li><strong>Fault tolerance:</strong> a slave can be promoted to master if master fails (failover)</li>
+    <li><strong>Reporting:</strong> run heavy analytics on slaves without slowing down the master</li>
+    <li><strong>Geo-distribution:</strong> slaves in different regions for fast local reads</li>
+  </ul>
+  <h2>Disadvantages</h2>
+  <ul>
+    <li><strong>Write bottleneck:</strong> all writes hit one machine — limited by its capacity</li>
+    <li><strong>Replication lag:</strong> slaves can serve stale data briefly</li>
+    <li><strong>Failover complexity:</strong> promoting a new master needs failure detection + election + reconfiguring clients — can cause downtime</li>
+    <li><strong>Single point of failure for writes:</strong> no writes possible while master is down</li>
+  </ul>
+
+  <div class="box tip"><div class="box-lbl">Exam tip</div><p>Guaranteed exam question. Know: definition, the 4-step process, sync vs async, advantages (read scaling, fault tolerance), disadvantages (write bottleneck, lag, failover complexity). Drawing the diagram in your exam consistently earns marks.</p></div>
+
+  <div class="cram">
+    <div class="cram-lbl">⚡ Quick Recall — cram this</div>
+    <div class="hook"><b>Memory hook:</b> <span class="mnem">One writer, many readers.</span> (Draw the diagram in the exam — it earns marks.)</div>
+    <ul>
+      <li><b>Def:</b> master/primary takes ALL writes → pushes to read-only slaves (replicas).</li>
+      <li><b>4 steps:</b> writes → master only · master logs change (oplog) · slaves read log & apply (<b>replication lag</b> = the delay) · reads served by any slave/master.</li>
+      <li><b>Sync</b> = master waits for slaves to confirm (no data loss, higher latency). <b>Async</b> = confirm immediately, replicate in background (low latency, risk loss if master crashes).</li>
+      <li><b>Advantages:</b> read scaling · fault tolerance (promote slave = failover) · run reporting on slaves · geo-distribution.</li>
+      <li><b>Disadvantages:</b> write bottleneck (one machine) · replication lag (stale reads) · failover complexity · single point of failure for writes.</li>
+    </ul>
+  </div>
+
+  <div class="foot-nav">
+    <button class="foot-btn" onclick="go('t10',null)"><span class="foot-dir">&larr; Back</span><span class="foot-label">Sharding</span></button>
+    <button class="foot-btn next" onclick="go('t12',null)"><span class="foot-dir">Next &rarr;</span><span class="foot-label">Peer-to-Peer Replication</span></button>
+  </div>
+</div>
+
+<!-- T12: PEER-TO-PEER -->
+<div class="sec" id="t12">
+  <div class="t-eyebrow"><span class="unit-pill">Unit III</span>Topic 12</div>
+  <h1 class="t-title">Peer-to-Peer Replication</h1>
+  <p class="t-intro">No master at all. Every node can read AND write, replicating to all peers. Maximum availability — but now writes can conflict.</p>
+
+  <div class="box def"><div class="box-lbl">Definition</div><p>Also called <strong>multi-master</strong> or <strong>masterless</strong> replication. Every node holds a full copy of the data and accepts both reads and writes. Changes on any node spread to all others.</p></div>
+
+  <h2>How it works</h2>
+  <p>All nodes are equal peers — no master. A client can write to any node; that node applies the write locally and propagates it to all others. Reads come from any node — stays available even if several nodes go down.</p>
+
+  <div class="diagram">
+    <svg viewBox="0 0 400 210" xmlns="http://www.w3.org/2000/svg" style="width:100%;max-width:400px">
+      <rect x="155" y="5" width="90" height="52" rx="8" fill="rgba(183,156,242,0.1)" stroke="#B79CF2" stroke-width="1.2"/>
+      <text x="200" y="28" text-anchor="middle" font-size="12.5" font-weight="600" fill="#DDD0F7" font-family="IBM Plex Mono, monospace">Node A</text>
+      <text x="200" y="45" text-anchor="middle" font-size="10" fill="#B79CF2" font-family="IBM Plex Mono, monospace">R + W</text>
+      <rect x="15" y="135" width="90" height="52" rx="8" fill="rgba(183,156,242,0.1)" stroke="#B79CF2" stroke-width="1.2"/>
+      <text x="60" y="158" text-anchor="middle" font-size="12.5" font-weight="600" fill="#DDD0F7" font-family="IBM Plex Mono, monospace">Node B</text>
+      <text x="60" y="175" text-anchor="middle" font-size="10" fill="#B79CF2" font-family="IBM Plex Mono, monospace">R + W</text>
+      <rect x="155" y="135" width="90" height="52" rx="8" fill="rgba(183,156,242,0.1)" stroke="#B79CF2" stroke-width="1.2"/>
+      <text x="200" y="158" text-anchor="middle" font-size="12.5" font-weight="600" fill="#DDD0F7" font-family="IBM Plex Mono, monospace">Node C</text>
+      <text x="200" y="175" text-anchor="middle" font-size="10" fill="#B79CF2" font-family="IBM Plex Mono, monospace">R + W</text>
+      <rect x="295" y="135" width="90" height="52" rx="8" fill="rgba(183,156,242,0.1)" stroke="#B79CF2" stroke-width="1.2"/>
+      <text x="340" y="158" text-anchor="middle" font-size="12.5" font-weight="600" fill="#DDD0F7" font-family="IBM Plex Mono, monospace">Node D</text>
+      <text x="340" y="175" text-anchor="middle" font-size="10" fill="#B79CF2" font-family="IBM Plex Mono, monospace">R + W</text>
+      <line x1="185" y1="57" x2="100" y2="135" stroke="#7F6BBF" stroke-width="1.2" stroke-dasharray="4"/>
+      <line x1="200" y1="57" x2="200" y2="135" stroke="#7F6BBF" stroke-width="1.2" stroke-dasharray="4"/>
+      <line x1="215" y1="57" x2="305" y2="135" stroke="#7F6BBF" stroke-width="1.2" stroke-dasharray="4"/>
+      <line x1="105" y1="160" x2="155" y2="160" stroke="#7F6BBF" stroke-width="1.2" stroke-dasharray="4"/>
+      <line x1="245" y1="160" x2="295" y2="160" stroke="#7F6BBF" stroke-width="1.2" stroke-dasharray="4"/>
+    </svg>
+  </div>
+
+  <h2>Advantages</h2>
+  <ul>
+    <li><strong>No single point of failure:</strong> any node can drop; others keep serving reads + writes</li>
+    <li><strong>Write scalability:</strong> writes spread across all nodes — no bottleneck</li>
+    <li><strong>Geo-distribution:</strong> every data centre can have a full replica + serve local writes</li>
+    <li><strong>High availability:</strong> stays up even with major node loss</li>
+  </ul>
+
+  <h2>The write conflict problem</h2>
+  <div class="box warn"><div class="box-lbl">Critical challenge</div><p>If 2 clients write different values for the same key to different nodes at the same time, which wins? Unlike master-slave (one clear authority), P2P has no single referee.</p></div>
+
+  <h3>4 ways to resolve conflicts</h3>
+  <ul>
+    <li><strong>Last-write-wins (LWW):</strong> timestamp each write, latest wins. Simple, but can lose data if clocks are slightly off</li>
+    <li><strong>Vector clocks:</strong> track causality across nodes to detect true conflicts; app/user resolves. Used by Amazon Dynamo, Riak</li>
+    <li><strong>CRDTs (Conflict-free Replicated Data Types):</strong> special structures (counters, sets, maps) where concurrent updates always merge cleanly. Used by Riak, Redis Enterprise</li>
+    <li><strong>Application-defined merge:</strong> both versions stored, app logic merges them. Used by CouchDB</li>
+  </ul>
+
+  <h2>Master-slave vs Peer-to-peer</h2>
+  <div class="twrap"><table>
+    <tr><th>Point</th><th>Master-Slave</th><th>Peer-to-Peer</th></tr>
+    <tr><td>Write authority</td><td>Single master</td><td>Any node</td></tr>
+    <tr><td>Write scalability</td><td>Limited (one master)</td><td>High (all nodes)</td></tr>
+    <tr><td>Write conflicts</td><td>None (one authority)</td><td>Yes — must be resolved</td></tr>
+    <tr><td>Availability if a node fails</td><td>Reads OK; writes down if master fails</td><td>Full — any node can serve both</td></tr>
+    <tr><td>Consistency</td><td>Easier to maintain</td><td>Eventual consistency by default</td></tr>
+    <tr><td>Examples</td><td>MongoDB (primary-secondary), MySQL replication</td><td>Cassandra, CouchDB, Riak, DynamoDB</td></tr>
+  </table></div>
+
+  <div class="box tip"><div class="box-lbl">Exam tip</div><p>The write conflict problem is the single most important idea in P2P replication. Know all 4 resolution strategies (LWW, vector clocks, CRDTs, app-defined merge) — one line each. The comparison table is perfect for "compare and contrast" questions.</p></div>
+
+  <div class="cram">
+    <div class="cram-lbl">⚡ Quick Recall — cram this</div>
+    <div class="hook"><b>Memory hook:</b> No master → everyone reads + writes → <span class="mnem">writes can CONFLICT</span> (the one idea that matters most here).</div>
+    <ul>
+      <li><b>Def:</b> multi-master / masterless — every node has a full copy, accepts R + W; changes spread to all peers.</li>
+      <li><b>Advantages:</b> no single point of failure · write scalability (spread across all) · geo-distribution (local writes) · high availability.</li>
+      <li><b>4 conflict resolutions:</b> <b>LWW</b> (timestamp wins; simple, clock-skew can lose data) · <b>Vector clocks</b> (track causality, detect true conflict — Dynamo, Riak) · <b>CRDTs</b> (auto-merging structures — Riak, Redis Enterprise) · <b>App-defined merge</b> (store both, app merges — CouchDB).</li>
+      <li><b>vs Master-Slave:</b> write authority single→any · scale limited→high · conflicts none→yes · on failure writes-down→full · consistency easier→eventual. <b>Eg:</b> Cassandra, CouchDB, Riak, DynamoDB.</li>
+    </ul>
+  </div>
+
+  <div class="foot-nav">
+    <button class="foot-btn" onclick="go('t11',null)"><span class="foot-dir">&larr; Back</span><span class="foot-label">Master-Slave Replication</span></button>
+    <button class="foot-btn next" onclick="go('t13',null)"><span class="foot-dir">Next &rarr;</span><span class="foot-label">Sharding + Replication</span></button>
+  </div>
+</div>
+
+<!-- T13: SHARDING + REPLICATION -->
+<div class="sec" id="t13">
+  <div class="t-eyebrow"><span class="unit-pill">Unit III</span>Topic 13</div>
+  <h1 class="t-title">Sharding + Replication Combined</h1>
+  <p class="t-intro">In real production systems, sharding and replication almost always work together — sharding scales storage/writes, replication adds fault tolerance and read scale within each shard.</p>
+
+  <h2>Why combine them?</h2>
+  <ul>
+    <li><strong>Sharding alone:</strong> if one shard's only node fails, that whole slice of data is gone — zero fault tolerance</li>
+    <li><strong>Replication alone:</strong> putting all data on every node means each node only ever holds 1/N of capacity at N nodes — storage doesn't scale</li>
+    <li><strong>Combined:</strong> each shard holds 1/N of the data AND has M replicas — fault-tolerant AND scalable</li>
+  </ul>
+
+  <h2>MongoDB's model — shard + replica sets</h2>
+  <p>Each shard IS a replica set (1 primary + 2 secondaries). Data is sharded across shard groups; within each group, master-slave replication adds redundancy.</p>
+  <div class="codeblock">Total data: sharded into 3 shards
+  Shard 1 (range A&ndash;G):  [Primary-1] + [Replica-1a] + [Replica-1b]
+  Shard 2 (range H&ndash;N):  [Primary-2] + [Replica-2a] + [Replica-2b]
+  Shard 3 (range O&ndash;Z):  [Primary-3] + [Replica-3a] + [Replica-3b]
+
+A mongos router sends each request to the right shard.</div>
+
+  <h2>Cassandra's model — sharding + P2P replication</h2>
+  <p>Uses consistent hashing for sharding. Each piece of data replicates to N successor nodes on the ring (replication factor N). All replicas are equal peers — no master. A write succeeds once it reaches a configurable quorum.</p>
+  <div class="codeblock">Ring: Node1 &rarr; Node2 &rarr; Node3 &rarr; Node4 &rarr; Node5 &rarr; Node1
+Replication factor = 3
+Key "user:1001" &rarr; hashes to ring position &rarr; owned by Node2
+  &rarr; also replicated to Node3, Node4 (next 2 on ring)
+Write quorum W=2: write succeeds when 2 of 3 replicas acknowledge</div>
+
+  <h2>Quorum reads &amp; writes</h2>
+  <p>A quorum = the minimum number of replicas that must respond for a read/write to count as successful. With N replicas:</p>
+  <div class="twrap"><table>
+    <tr><th>Setting</th><th>Meaning</th><th>Trade-off</th></tr>
+    <tr><td>W = 1</td><td>Write succeeds with 1 ack</td><td>Fast, but risky if that node fails</td></tr>
+    <tr><td>W = N</td><td>Write needs ALL N acks</td><td>Very durable but slow; one failure blocks writes</td></tr>
+    <tr><td>W = majority</td><td>Write to &#8970;N/2&#8971;+1 replicas</td><td>Good balance of durability and speed</td></tr>
+    <tr><td>R + W &gt; N</td><td>Read quorum + write quorum &gt; replication factor</td><td>Guarantees reading the latest write (strong consistency)</td></tr>
+  </table></div>
+
+  <div class="box tip"><div class="box-lbl">Exam tip</div><p><strong>R + W &gt; N</strong> is the most important formula in this topic — the condition for strong consistency in a replicated system without a single master. Memorise it. Also: sharding scales storage/writes; replication scales reads/fault tolerance; combined you get both.</p></div>
+
+  <div class="cram">
+    <div class="cram-lbl">⚡ Quick Recall — cram this</div>
+    <div class="hook"><b>THE formula to memorise:</b> <span class="mnem">R + W &gt; N</span> = strong consistency without a single master. Shard = scale, Replicate = safety.</div>
+    <ul>
+      <li><b>Why combine:</b> sharding alone = no fault tolerance (lose a node, lose that slice) · replication alone = no storage scale (every node holds all) · <b>combined</b> = each shard holds 1/N AND has M replicas.</li>
+      <li><b>MongoDB model:</b> each shard IS a replica set (1 primary + 2 secondaries); a <b>mongos</b> router sends each request to the right shard.</li>
+      <li><b>Cassandra model:</b> consistent hashing for sharding + replicate to next N nodes on ring (replication factor N); all peers, write succeeds at quorum.</li>
+      <li><b>Quorum (N replicas):</b> W=1 (fast, risky) · W=N (durable, slow, one failure blocks) · W=majority ⌊N/2⌋+1 (balanced) · <b>R+W&gt;N</b> (guarantees reading the latest write).</li>
+    </ul>
+  </div>
+
+  <div class="foot-nav">
+    <button class="foot-btn" onclick="go('t12',null)"><span class="foot-dir">&larr; Back</span><span class="foot-label">Peer-to-Peer Replication</span></button>
+    <button class="foot-btn next" onclick="go('t14',null)"><span class="foot-dir">Next &rarr;</span><span class="foot-label">Consistency</span></button>
+  </div>
+</div>
+<!-- T14: CONSISTENCY -->
+<div class="sec" id="t14">
+  <div class="t-eyebrow"><span class="unit-pill">Unit IV</span>Topic 14</div>
+  <h1 class="t-title">Consistency</h1>
+  <p class="t-intro">One of the deepest, most exam-important topics. The question: when a distributed system has many copies of data, do they all agree?</p>
+
+  <div class="box def"><div class="box-lbl">Definition</div><p>Consistency = all nodes in a distributed system see the <strong>same data at the same time</strong>. After a successful write, any later read (from any node) returns that written value. Also called <strong>strong consistency</strong> or <strong>linearizability</strong>.</p></div>
+
+  <h2>Why consistency is hard</h2>
+  <p>When data is replicated across N nodes, a write must reach every copy. Between the master's write and all replicas catching up, different nodes hold different versions. If a client reads from a replica that hasn't caught up, it reads stale data — an inconsistency.</p>
+
+  <h2>Consistency models — strongest to weakest</h2>
+  <div class="twrap"><table>
+    <tr><th>Model</th><th>Guarantee</th><th>Example system</th></tr>
+    <tr><td><strong>Strict consistency</strong></td><td>Every read sees the absolute latest write — needs a global clock. Impossible in practice.</td><td>Theoretical only</td></tr>
+    <tr><td><strong>Linearizability (strong)</strong></td><td>Operations look instant, in one global order. Every read after a write gets that write. Achievable but costly.</td><td>ZooKeeper, etcd, Spanner</td></tr>
+    <tr><td><strong>Sequential consistency</strong></td><td>All nodes see ops in the same order, but not necessarily real-time order. Weaker than linearizability.</td><td>Some distributed queues</td></tr>
+    <tr><td><strong>Causal consistency</strong></td><td>Causally related ops are seen in the same order everywhere. Unrelated (concurrent) ops can differ in order.</td><td>MongoDB causal sessions</td></tr>
+    <tr><td><strong>Eventual consistency</strong></td><td>With no new writes, all replicas eventually converge. No guaranteed timing. Common in AP systems.</td><td>Cassandra, DynamoDB, Riak</td></tr>
+    <tr><td><strong>Read-your-own-writes</strong></td><td>A client always sees its own latest write (may not see others' latest writes).</td><td>Sticky sessions</td></tr>
+  </table></div>
+
+  <h2>Consistency vs Availability — the real trade-off</h2>
+  <p>CAP theorem (Topic 9) means: during a network partition, you must choose between returning <strong>consistent</strong> data (maybe refusing the request) or <strong>available</strong> data (maybe stale). Most NoSQL databases default to availability, relaxing consistency to "eventual" rather than strong.</p>
+
+  <h2>Consistency vs Durability — don't confuse these</h2>
+  <div class="box note"><p><strong>Consistency</strong> (replicas agree on the current value) is different from <strong>Durability</strong> (a committed write survives a crash). A system can be consistent but not durable (data only in RAM) or durable but not consistent (saved on one node, others not yet updated). ACID guarantees both; most NoSQL trades off one or both.</p></div>
+
+  <div class="box tip"><div class="box-lbl">Exam tip</div><p>Know the 5 models, strongest to weakest: linearizability &rarr; sequential &rarr; causal &rarr; eventual &rarr; read-your-own-writes. Most important for MAKAUT: linearizability (strong) and eventual consistency — give a database example for each. Always separate consistency from durability.</p></div>
+
+  <div class="cram">
+    <div class="cram-lbl">⚡ Quick Recall — cram this</div>
+    <div class="hook"><b>Memory hook:</b> "Do all copies agree?" <span class="mnem">Strong = always; Eventual = eventually.</span> Order: <b>Linearizable → Sequential → Causal → Eventual → Read-your-own-writes.</b></div>
+    <ul>
+      <li><b>Def:</b> all nodes see the same data at the same time; any read after a write returns it = <b>strong / linearizability</b>.</li>
+      <li><b>Why hard:</b> replication lag — read a replica that hasn't caught up → stale data.</li>
+      <li><b>Models (strong→weak):</b> Strict (global clock, theoretical) · <b>Linearizability</b> (ZooKeeper, etcd, Spanner) · Sequential (same order, not real-time) · Causal (related ops ordered — Mongo causal sessions) · <b>Eventual</b> (converge, no timing — Cassandra, DynamoDB, Riak) · Read-your-own-writes (sticky sessions).</li>
+      <li><b>C vs A:</b> during a partition pick consistent (refuse) or available (stale); most NoSQL defaults to availability + eventual.</li>
+      <li><b>Consistency ≠ Durability:</b> consistency = replicas agree on current value; durability = a committed write survives a crash. ACID = both; NoSQL trades one/both.</li>
+    </ul>
+  </div>
+
+  <div class="foot-nav">
+    <button class="foot-btn" onclick="go('t13',null)"><span class="foot-dir">&larr; Back</span><span class="foot-label">Sharding + Replication</span></button>
+    <button class="foot-btn next" onclick="go('t15',null)"><span class="foot-dir">Next &rarr;</span><span class="foot-label">Relaxing Consistency</span></button>
+  </div>
+</div>
+
+<!-- T15: RELAXING CONSISTENCY -->
+<div class="sec" id="t15">
+  <div class="t-eyebrow"><span class="unit-pill">Unit IV</span>Topic 15</div>
+  <h1 class="t-title">Relaxing Consistency</h1>
+  <p class="t-intro">Strong consistency is expensive. NoSQL systems often deliberately loosen it on purpose — trading exactness for speed and availability.</p>
+
+  <h2>Why relax consistency?</h2>
+  <ul>
+    <li><strong>Latency:</strong> strong consistency needs synchronous coordination between all replicas — slows every write. Eventual consistency lets writes finish instantly</li>
+    <li><strong>Availability:</strong> with strong consistency, if a replica is down, you can't write (no quorum). Eventual consistency lets writes proceed and sync later</li>
+    <li><strong>Throughput:</strong> no coordination overhead means much higher write throughput</li>
+  </ul>
+
+  <h2>Eventual consistency — closer look</h2>
+  <div class="box def"><div class="box-lbl">Eventual consistency</div><p>If no new updates happen to a data item, <strong>eventually</strong> all reads of it will return the last updated value. There's no promise of WHEN — could be milliseconds, could be seconds.</p></div>
+  <p>That "eventually" word is the key exam detail — it gives no time bound. In practice, most systems converge within milliseconds to a few seconds under normal network conditions.</p>
+
+  <h2>4 anomalies caused by relaxed consistency</h2>
+  <div class="cards">
+    <div class="card"><div class="card-title">Stale reads</div><p>A read returns old data because the replica hasn't gotten the latest write yet. Eg: you update your profile photo; a friend refreshes instantly and still sees the old one.</p></div>
+    <div class="card"><div class="card-title">Lost updates</div><p>Two concurrent writes to the same key on different nodes — one can silently overwrite the other. Needs conflict detection.</p></div>
+    <div class="card"><div class="card-title">Read-your-own-writes violation</div><p>You write a value, immediately read it back — but hit a replica that hasn't caught up, so you see the OLD value. Fixed by routing reads back to the node you wrote to.</p></div>
+    <div class="card"><div class="card-title">Monotonic read violation</div><p>You read a value, read it again — but the second read returns something OLDER (because you hit a less up-to-date replica). Feels like time going backward.</p></div>
+  </div>
+
+  <h2>4 techniques to handle relaxed consistency</h2>
+  <ul>
+    <li><strong>Read repair:</strong> when a read finds replicas disagree, the system writes the latest value back to the stale ones — a lazy fix-up</li>
+    <li><strong>Hinted handoff:</strong> if a replica is briefly unreachable, the write is stashed on another node as a "hint" and forwarded once the replica recovers (Cassandra, Dynamo)</li>
+    <li><strong>Anti-entropy:</strong> a background job that compares replicas and syncs them using Merkle trees to efficiently spot differences (Cassandra, Riak)</li>
+    <li><strong>Gossip protocol:</strong> nodes periodically swap state with a random few others — like spreading rumours — so changes eventually reach everyone (Cassandra)</li>
+  </ul>
+
+  <h2>When is eventual consistency okay?</h2>
+  <div class="box note"><p><strong>Fine for:</strong> brief staleness is tolerable (likes, analytics counters); availability matters more than exactness (cart, product catalogue); business logic can merge conflicts (collaborative editing). <strong>NOT fine for:</strong> financial transactions, inventory (overselling risk), authentication, or anywhere stale data causes real harm.</p></div>
+
+  <div class="box tip"><div class="box-lbl">Exam tip</div><p>Know the 4 anomalies (stale reads, lost updates, read-your-own-writes violation, monotonic read violation) and the 4 techniques (read repair, hinted handoff, anti-entropy, gossip). Key sentence to remember: "Eventual consistency trades seeing the absolute latest value for always responding and never blocking on an unreachable replica."</p></div>
+
+  <div class="cram">
+    <div class="cram-lbl">⚡ Quick Recall — cram this</div>
+    <div class="hook"><b>Key sentence:</b> "Eventual consistency trades seeing the absolute latest value for <b>always responding</b> and never blocking on an unreachable replica." <span class="mnem">4 anomalies + 4 fixes.</span></div>
+    <ul>
+      <li><b>Why relax:</b> latency (no sync coordination) · availability (write even if a replica is down) · throughput (no coordination overhead).</li>
+      <li><b>Eventual:</b> with no new updates, all reads <i>eventually</i> return the last value — <b>no time bound</b> (ms to seconds in practice).</li>
+      <li><b>4 anomalies:</b> Stale reads · Lost updates · Read-your-own-writes violation · Monotonic read violation (read goes "backward").</li>
+      <li><b>4 techniques:</b> <b>Read repair</b> (fix stale replicas on read) · <b>Hinted handoff</b> (stash write, forward on recovery — Cassandra/Dynamo) · <b>Anti-entropy</b> (background sync via Merkle trees — Cassandra/Riak) · <b>Gossip</b> (random peer state swap — Cassandra).</li>
+      <li><b>OK for:</b> likes, analytics, carts, catalogues, collaborative editing. <b>NOT OK for:</b> finance, inventory (oversell), authentication.</li>
+    </ul>
+  </div>
+
+  <div class="foot-nav">
+    <button class="foot-btn" onclick="go('t14',null)"><span class="foot-dir">&larr; Back</span><span class="foot-label">Consistency</span></button>
+    <button class="foot-btn next" onclick="go('t16',null)"><span class="foot-dir">Next &rarr;</span><span class="foot-label">Version Stamps</span></button>
+  </div>
+</div>
+
+<!-- T16: VERSION STAMPS -->
+<div class="sec" id="t16">
+  <div class="t-eyebrow"><span class="unit-pill">Unit IV</span>Topic 16</div>
+  <h1 class="t-title">Version Stamps</h1>
+  <p class="t-intro">A way to track which "version" of data you're looking at — used to detect conflicts, stale reads, and the correct order of updates across machines.</p>
+
+  <div class="box def"><div class="box-lbl">Definition</div><p>A version stamp (version number / vector clock) is a value attached to a piece of data identifying its version. When data updates, the stamp changes. Comparing stamps tells systems whether they're seeing the latest version or a stale one.</p></div>
+
+  <h2>Why we need them</h2>
+  <p>In a distributed system, different nodes may hold different versions of the same data (due to replication lag or network splits). Without a way to compare versions, the system can't tell which is "newer" or detect that two updates conflict.</p>
+
+  <h2>4 types of version stamps</h2>
+  <h3>1. Simple counters / sequence numbers</h3>
+  <p>The simplest: a single integer that goes up with every update. Node A at version 5, Node B at version 7 &rarr; version 7 is clearly newer.</p>
+  <div class="codeblock">{ data: "Rahul", version: 5 }   &larr; older
+{ data: "Rahul Das", version: 7 } &larr; newer — clear order</div>
+  <p><strong>Limitation:</strong> works only with one master. In P2P systems, two nodes can independently reach the same version number for different changes.</p>
+
+  <h3>2. Timestamps</h3>
+  <p>Use wall-clock time as the version. Last-write-wins (LWW) uses timestamps to pick the winner in conflicts.</p>
+  <p><strong>Limitation:</strong> clocks across machines aren't perfectly synced (clock skew). A "later" timestamp might actually have happened earlier in real time on a faster clock.</p>
+
+  <h3>3. Vector clocks</h3>
+  <div class="box def"><div class="box-lbl">Vector clock</div><p>An array of counters, one per node. Each node only bumps its own counter when it writes. Comparing two vector clocks tells you: one happened strictly before the other (all its counters &le; the other's), OR they're <strong>concurrent</strong> (neither is &le; the other) &mdash; meaning a conflict.</p></div>
+  <div class="codeblock">3 nodes: A, B, C. Format: [A_counter, B_counter, C_counter]
+
+Node A writes "value1":  version = [1, 0, 0]  (A incremented)
+Node B writes "value2":  version = [0, 1, 0]  (B incremented separately)
+&rarr; [1,0,0] and [0,1,0] are CONCURRENT (conflict!) — neither is &le; other
+&rarr; System stores both; app/user must resolve
+
+Node C gets A's write and adds more:
+  [1, 0, 0] &rarr; C increments &rarr; [1, 0, 1]
+[1,0,0] &lt; [1,0,1] &rarr; causal, no conflict, [1,0,1] is newer</div>
+
+  <h3>4. Hybrid Logical Clocks (HLC)</h3>
+  <p>Mixes physical timestamps with logical counters — gives a total order that stays close to wall-clock time while still correctly ordering related events. Used in CockroachDB and Spanner.</p>
+
+  <h2>Version stamps in optimistic locking</h2>
+  <p>Common pattern: read a document, note its version. When writing back, send that version along. The database checks — does the current version still match? If yes, accept the write (no one else touched it). If no, reject it (conflict — re-read and retry). This is <strong>optimistic concurrency control</strong>: assume conflicts are rare, check only at write time.</p>
+  <div class="codeblock">GET /users/U1          &rarr; { name: "Amit", version: 3 }
+... application processes ...
+PUT /users/U1 { name: "Amit Kumar", version: 3 }
+  &rarr; DB: current version still 3? YES &rarr; write, bump to version: 4
+  &rarr; DB: current version is now 4? NO  &rarr; reject, conflict</div>
+
+  <div class="box tip"><div class="box-lbl">Exam tip</div><p>Know all 4 types: counter, timestamp, vector clock, HLC. Vector clocks matter most — explain the array-of-counters idea and how concurrent (conflicting) updates are spotted (neither vector &le; the other). The optimistic-locking pattern is a frequent application-level question — reuse the code examples above.</p></div>
+
+  <div class="cram">
+    <div class="cram-lbl">⚡ Quick Recall — cram this</div>
+    <div class="hook"><b>Memory hook:</b> A tag saying <span class="mnem">"which version"</span> — to spot conflicts & order updates. Vector clocks matter most.</div>
+    <ul>
+      <li><b>Def:</b> a value attached to data marking its version; changes on every update; compare stamps to tell newer vs stale.</li>
+      <li><b>4 types:</b> <b>Counter</b> (integer up; works only with one master) · <b>Timestamp</b> (wall clock, basis of LWW; clock-skew problem) · <b>Vector clock</b> (array of per-node counters, bump only your own) · <b>HLC</b> (physical + logical mix — CockroachDB, Spanner).</li>
+      <li><b>Vector clock rule:</b> all counters ≤ other → <b>causal</b> (one is newer); neither ≤ the other → <b>concurrent</b> = CONFLICT (store both, app/user resolves).</li>
+      <li><b>Optimistic locking:</b> read + note version → write back with that version → DB checks: still matches? <b>yes</b> = accept & bump; <b>no</b> = reject (conflict, re-read & retry). = optimistic concurrency control.</li>
+    </ul>
+  </div>
+
+  <div class="foot-nav">
+    <button class="foot-btn" onclick="go('t15',null)"><span class="foot-dir">&larr; Back</span><span class="foot-label">Relaxing Consistency</span></button>
+    <button class="foot-btn next" onclick="go('home',null)"><span class="foot-dir">Finish &rarr;</span><span class="foot-label">Back to all topics</span></button>
+  </div>
+</div>
+    </div>
+  </main>
+</div>
+
+<script>
+/* ---------- TOPIC MAP ---------- */
+var TOPICS = [
+  {u:"Unit I — Foundations", items:[
+    ["t1","01","Intro to NoSQL"],
+    ["t2","02","Aggregate Data Models"],
+    ["t3","03","Aggregates"],
+    ["t4","04","Key-Value & Document"]
+  ]},
+  {u:"Unit II — Data Modelling", items:[
+    ["t5","05","Relationships"],
+    ["t6","06","Graph Databases"],
+    ["t7","07","Schemaless Databases"],
+    ["t8","08","Materialized Views"]
+  ]},
+  {u:"Unit III — Distribution", items:[
+    ["t9","09","Distribution Models"],
+    ["t10","10","Sharding"],
+    ["t11","11","Master-Slave Replication"],
+    ["t12","12","Peer-to-Peer Replication"],
+    ["t13","13","Sharding + Replication"]
+  ]},
+  {u:"Unit IV — Consistency", items:[
+    ["t14","14","Consistency"],
+    ["t15","15","Relaxing Consistency"],
+    ["t16","16","Version Stamps"]
+  ]}
+];
+var ALL_IDS = [];
+TOPICS.forEach(function(g){g.items.forEach(function(it){ALL_IDS.push(it[0]);});});
+var TOTAL = ALL_IDS.length;
+
+/* ---------- PROGRESS (localStorage) ---------- */
+var STORE_KEY = "nosql_notes_progress_v1";
+function loadDone(){ try{return JSON.parse(localStorage.getItem(STORE_KEY))||{};}catch(e){return {};} }
+function saveDone(d){ try{localStorage.setItem(STORE_KEY,JSON.stringify(d));}catch(e){} }
+var DONE = loadDone();
+
+/* ---------- BUILD SIDEBAR ---------- */
+function buildNav(){
+  var nav = document.getElementById("nav");
+  var html = "";
+  TOPICS.forEach(function(g){
+    html += '<div class="nav-unit">'+g.u+'</div>';
+    g.items.forEach(function(it){
+      html += '<div class="nav-item" data-id="'+it[0]+'" data-search="'+it[2].toLowerCase()+
+        '" onclick="go(\''+it[0]+'\',null)">'+
+        '<span class="nav-num">'+it[1]+'</span>'+
+        '<span class="nav-txt">'+it[2]+'</span></div>';
+    });
+  });
+  nav.innerHTML = html;
+  refreshDoneMarks();
+}
+
+function refreshDoneMarks(){
+  document.querySelectorAll('.nav-item').forEach(function(el){
+    el.classList.toggle('done', !!DONE[el.getAttribute('data-id')]);
+  });
+  var n = ALL_IDS.filter(function(id){return DONE[id];}).length;
+  document.getElementById('progLabel').textContent = n+' of '+TOTAL+' studied';
+  document.getElementById('progBar').style.width = (n/TOTAL*100)+'%';
+}
+
+/* ---------- NAVIGATION ---------- */
+function go(id, ev){
+  var target = document.getElementById(id);
+  if(!target){ id = "home"; target = document.getElementById("home"); }
+  document.querySelectorAll('.sec').forEach(function(s){s.classList.remove('vis');});
+  target.classList.add('vis');
+  document.querySelectorAll('.nav-item').forEach(function(el){
+    el.classList.toggle('active', el.getAttribute('data-id')===id);
+  });
+  window.scrollTo({top:0,behavior:'instant' in window ? 'instant' : 'auto'});
+  document.getElementById('content').scrollTop = 0;
+  injectDoneBar(id, target);
+  if(window.innerWidth<=860) closeNav();
+  if(location.hash !== '#'+id){ history.replaceState(null,'','#'+id); }
+}
+
+/* Insert a "Mark as studied" control at the top of each topic section once */
+function injectDoneBar(id, target){
+  if(id==='home' || target.querySelector('.done-bar')) return;
+  var bar = document.createElement('div');
+  bar.className = 'done-bar';
+  var btn = document.createElement('button');
+  btn.className = 'done-btn';
+  btn.onclick = function(){ toggleDone(id, btn); };
+  bar.appendChild(btn);
+  var intro = target.querySelector('.t-intro') || target.querySelector('.t-eyebrow');
+  if(intro && intro.nextSibling){ target.insertBefore(bar, intro.nextSibling); }
+  else { target.insertBefore(bar, target.firstChild); }
+  paintDoneBtn(id, btn);
+}
+function paintDoneBtn(id, btn){
+  var d = !!DONE[id];
+  btn.classList.toggle('is-done', d);
+  btn.textContent = d ? '✓ Studied — click to unmark' : 'Mark this topic as studied';
+}
+function toggleDone(id, btn){
+  DONE[id] = !DONE[id];
+  if(!DONE[id]) delete DONE[id];
+  saveDone(DONE);
+  paintDoneBtn(id, btn);
+  refreshDoneMarks();
+}
+
+/* ---------- SEARCH ---------- */
+function filterNav(q){
+  q = (q||'').trim().toLowerCase();
+  document.querySelectorAll('.nav-item').forEach(function(el){
+    var match = !q || el.getAttribute('data-search').indexOf(q)>=0;
+    el.style.display = match ? '' : 'none';
+  });
+  document.querySelectorAll('.nav-unit').forEach(function(u){
+    var n = u.nextElementSibling, anyVisible = false;
+    while(n && n.classList.contains('nav-item')){
+      if(n.style.display!=='none') anyVisible=true;
+      n = n.nextElementSibling;
+    }
+    u.style.display = anyVisible ? '' : 'none';
+  });
+}
+
+/* ---------- MOBILE NAV ---------- */
+function toggleNav(){
+  document.getElementById('sidebar').classList.toggle('open');
+  document.getElementById('scrim').classList.toggle('open');
+}
+function closeNav(){
+  document.getElementById('sidebar').classList.remove('open');
+  document.getElementById('scrim').classList.remove('open');
+}
+
+/* ---------- KEYBOARD: arrow keys move between topics ---------- */
+document.addEventListener('keydown', function(e){
+  if(e.target.tagName==='INPUT' || e.target.tagName==='TEXTAREA') return;
+  var cur = document.querySelector('.sec.vis');
+  if(!cur) return;
+  var idx = ALL_IDS.indexOf(cur.id);
+  if(e.key==='ArrowRight' && idx>=0 && idx<TOTAL-1) go(ALL_IDS[idx+1],null);
+  if(e.key==='ArrowLeft'){ if(idx>0) go(ALL_IDS[idx-1],null); else if(idx===0) go('home',null); }
+});
+
+/* ---------- INIT ---------- */
+buildNav();
+(function(){
+  var start = (location.hash||'').replace('#','');
+  if(start && document.getElementById(start)) go(start,null);
+  else go('home',null);
+})();
+</script>
+</body>
+</html>

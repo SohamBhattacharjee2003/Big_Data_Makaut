@@ -1,0 +1,1061 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Hadoop & HDFS — MAKAUT Quick Revision Notes</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;600&family=Lora:ital,wght@0,400;0,600;1,400&display=swap');
+
+  :root {
+    --bg: #0b0f1a;
+    --surface: #111827;
+    --surface2: #1a2235;
+    --border: #1e2d45;
+    --accent: #3b82f6;
+    --accent2: #06b6d4;
+    --accent3: #8b5cf6;
+    --gold: #f59e0b;
+    --green: #10b981;
+    --red: #ef4444;
+    --text: #e2e8f0;
+    --text-muted: #94a3b8;
+    --text-dim: #64748b;
+    --highlight: rgba(59,130,246,0.12);
+    --tip-bg: rgba(245,158,11,0.08);
+    --tip-border: #f59e0b;
+    --def-bg: rgba(6,182,212,0.08);
+    --def-border: #06b6d4;
+    --note-bg: rgba(139,92,246,0.08);
+    --note-border: #8b5cf6;
+    --warn-bg: rgba(239,68,68,0.08);
+    --warn-border: #ef4444;
+  }
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  html { scroll-behavior: smooth; }
+
+  body {
+    font-family: 'Space Grotesk', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.7;
+    font-size: 15px;
+  }
+
+  /* ── SIDEBAR ── */
+  #sidebar {
+    position: fixed; top: 0; left: 0;
+    width: 280px; height: 100vh;
+    background: var(--surface);
+    border-right: 1px solid var(--border);
+    overflow-y: auto;
+    z-index: 100;
+    transition: transform 0.3s ease;
+    display: flex; flex-direction: column;
+  }
+  #sidebar::-webkit-scrollbar { width: 4px; }
+  #sidebar::-webkit-scrollbar-thumb { background: var(--border); border-radius: 4px; }
+
+  .sidebar-header {
+    padding: 20px 20px 16px;
+    border-bottom: 1px solid var(--border);
+    position: sticky; top: 0;
+    background: var(--surface); z-index: 10;
+  }
+  .sidebar-logo {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px; font-weight: 600;
+    color: var(--accent); letter-spacing: 0.15em;
+    text-transform: uppercase; margin-bottom: 8px;
+  }
+  .sidebar-title { font-size: 14px; font-weight: 600; color: var(--text); line-height: 1.3; }
+
+  .sidebar-search {
+    padding: 12px 16px;
+    border-bottom: 1px solid var(--border);
+    position: sticky; top: 80px;
+    background: var(--surface); z-index: 9;
+  }
+  .sidebar-search input {
+    width: 100%; padding: 7px 12px;
+    background: var(--bg); border: 1px solid var(--border);
+    border-radius: 6px; color: var(--text);
+    font-family: 'Space Grotesk', sans-serif; font-size: 13px; outline: none;
+    transition: border-color 0.2s;
+  }
+  .sidebar-search input:focus { border-color: var(--accent); }
+  .sidebar-search input::placeholder { color: var(--text-dim); }
+
+  .unit-group { padding: 8px 0; }
+  .unit-label {
+    padding: 6px 16px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10px; font-weight: 600;
+    color: var(--text-dim); letter-spacing: 0.12em; text-transform: uppercase;
+  }
+  .nav-item {
+    display: flex; align-items: center; gap: 10px;
+    padding: 8px 16px; cursor: pointer;
+    color: var(--text-muted); font-size: 13px;
+    transition: all 0.15s; border-left: 2px solid transparent;
+    text-decoration: none;
+  }
+  .nav-item:hover { background: var(--highlight); color: var(--text); }
+  .nav-item.active { color: var(--accent); border-left-color: var(--accent); background: var(--highlight); }
+  .nav-num {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10px; font-weight: 600;
+    background: var(--surface2); padding: 2px 6px;
+    border-radius: 4px; color: var(--text-dim);
+    min-width: 28px; text-align: center; flex-shrink: 0;
+  }
+  .nav-item.active .nav-num { background: var(--accent); color: #fff; }
+
+  .progress-bar { padding: 12px 16px; border-top: 1px solid var(--border); margin-top: auto; }
+  .progress-label { font-size: 11px; color: var(--text-dim); margin-bottom: 6px; display: flex; justify-content: space-between; }
+  .progress-track { height: 4px; background: var(--border); border-radius: 2px; overflow: hidden; }
+  .progress-fill { height: 100%; background: linear-gradient(90deg, var(--accent), var(--accent2)); border-radius: 2px; transition: width 0.4s ease; width: 0%; }
+
+  /* ── MAIN ── */
+  #main { margin-left: 280px; min-height: 100vh; }
+
+  /* ── HERO ── */
+  .hero {
+    background: linear-gradient(135deg, #0b0f1a 0%, #0d1d30 50%, #0b0f1a 100%);
+    border-bottom: 1px solid var(--border);
+    padding: 60px 60px 50px;
+    position: relative; overflow: hidden;
+  }
+  .hero::before {
+    content: '';
+    position: absolute; inset: 0;
+    background: radial-gradient(ellipse 60% 60% at 70% 50%, rgba(6,182,212,0.06) 0%, transparent 70%);
+    pointer-events: none;
+  }
+  .hero-eyebrow {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px; font-weight: 600;
+    color: var(--accent2); letter-spacing: 0.2em;
+    text-transform: uppercase; margin-bottom: 16px;
+  }
+  .hero-title { font-family: 'Lora', serif; font-size: 42px; font-weight: 600; color: #fff; line-height: 1.15; margin-bottom: 8px; }
+  .hero-title span { color: var(--accent2); }
+  .hero-sub { font-size: 16px; color: var(--text-muted); margin-bottom: 32px; }
+  .hero-stats { display: flex; gap: 32px; flex-wrap: wrap; }
+  .stat { text-align: center; }
+  .stat-num { font-family: 'JetBrains Mono', monospace; font-size: 28px; font-weight: 600; color: var(--accent2); display: block; }
+  .stat-label { font-size: 12px; color: var(--text-dim); }
+
+  /* ── CONTENT ── */
+  #content { padding: 0 60px 80px; max-width: 1000px; }
+
+  /* ── TOPIC BLOCK ── */
+  .topic { margin-top: 56px; scroll-margin-top: 24px; }
+  .topic-header {
+    display: flex; align-items: flex-start; gap: 20px;
+    margin-bottom: 28px; padding-bottom: 20px;
+    border-bottom: 1px solid var(--border);
+  }
+  .topic-num-badge {
+    flex-shrink: 0; width: 52px; height: 52px; border-radius: 12px;
+    background: linear-gradient(135deg, var(--accent2), var(--accent));
+    display: flex; align-items: center; justify-content: center;
+    font-family: 'JetBrains Mono', monospace; font-size: 18px; font-weight: 700; color: #fff;
+  }
+  .topic-unit { font-family: 'JetBrains Mono', monospace; font-size: 10px; font-weight: 600; color: var(--accent2); letter-spacing: 0.15em; text-transform: uppercase; margin-bottom: 4px; }
+  .topic-title { font-family: 'Lora', serif; font-size: 24px; font-weight: 600; color: #fff; line-height: 1.3; }
+
+  /* ── HEADINGS ── */
+  .h2 {
+    font-size: 16px; font-weight: 600;
+    color: var(--accent2); margin: 24px 0 10px;
+    display: flex; align-items: center; gap: 8px;
+  }
+  .h2::before { content: ''; display: block; width: 3px; height: 16px; background: var(--accent2); border-radius: 2px; }
+  .h3 { font-size: 14px; font-weight: 600; color: var(--green); margin: 18px 0 8px; font-style: italic; }
+
+  /* ── BOXES ── */
+  .def-box, .tip-box, .note-box, .warn-box {
+    border-radius: 8px; padding: 14px 18px;
+    margin: 16px 0; border-left: 3px solid;
+    font-size: 14px; line-height: 1.7;
+  }
+  .def-box { background: var(--def-bg); border-color: var(--def-border); }
+  .def-box::before { content: '◆ DEFINITION'; display: block; font-family: 'JetBrains Mono', monospace; font-size: 10px; font-weight: 600; color: var(--accent2); letter-spacing: 0.15em; margin-bottom: 6px; }
+  .tip-box { background: var(--tip-bg); border-color: var(--tip-border); }
+  .tip-box::before { content: '★ EXAM TIP'; display: block; font-family: 'JetBrains Mono', monospace; font-size: 10px; font-weight: 600; color: var(--gold); letter-spacing: 0.15em; margin-bottom: 6px; }
+  .note-box { background: var(--note-bg); border-color: var(--note-border); }
+  .note-box::before { content: '● KEY INSIGHT'; display: block; font-family: 'JetBrains Mono', monospace; font-size: 10px; font-weight: 600; color: var(--accent3); letter-spacing: 0.15em; margin-bottom: 6px; }
+  .warn-box { background: var(--warn-bg); border-color: var(--warn-border); }
+  .warn-box::before { content: '⚠ COMMON MISTAKE'; display: block; font-family: 'JetBrains Mono', monospace; font-size: 10px; font-weight: 600; color: var(--red); letter-spacing: 0.15em; margin-bottom: 6px; }
+
+  /* ── HIGHLIGHT ── */
+  .hl { color: #fff; font-weight: 600; background: rgba(6,182,212,0.15); padding: 1px 4px; border-radius: 3px; }
+
+  /* ── PARA ── */
+  p { margin: 10px 0; color: var(--text); font-size: 14px; line-height: 1.75; }
+
+  /* ── BULLETS / NUMBERED ── */
+  .bullets, .numbered { margin: 10px 0 10px 4px; padding-left: 0; list-style: none; }
+  .bullets li, .numbered li { padding: 5px 0 5px 24px; position: relative; font-size: 14px; color: var(--text); line-height: 1.7; }
+  .bullets li::before { content: '▸'; position: absolute; left: 0; color: var(--accent2); font-size: 12px; top: 7px; }
+  .numbered { counter-reset: li; }
+  .numbered li::before {
+    counter-increment: li; content: counter(li);
+    position: absolute; left: 0;
+    font-family: 'JetBrains Mono', monospace; font-size: 11px; font-weight: 700;
+    color: var(--accent2); background: rgba(6,182,212,0.12);
+    width: 18px; height: 18px; border-radius: 4px;
+    display: flex; align-items: center; justify-content: center; top: 7px;
+  }
+
+  /* ── CODE ── */
+  .code-block {
+    background: var(--surface2); border: 1px solid var(--border);
+    border-radius: 8px; padding: 14px 16px; margin: 14px 0;
+    font-family: 'JetBrains Mono', monospace; font-size: 12px;
+    color: var(--accent2); white-space: pre; overflow-x: auto; line-height: 1.6;
+  }
+  code {
+    font-family: 'JetBrains Mono', monospace; font-size: 12px;
+    background: var(--surface2); padding: 2px 6px;
+    border-radius: 4px; color: var(--accent2);
+  }
+
+  /* ── TABLE ── */
+  .tbl-wrap { overflow-x: auto; margin: 14px 0; border-radius: 8px; border: 1px solid var(--border); }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  thead tr { background: var(--surface2); }
+  thead th {
+    padding: 10px 14px; text-align: left;
+    font-family: 'JetBrains Mono', monospace; font-size: 11px; font-weight: 600;
+    color: var(--accent2); letter-spacing: 0.08em; text-transform: uppercase;
+    white-space: nowrap; border-bottom: 1px solid var(--border);
+  }
+  tbody tr { border-bottom: 1px solid var(--border); transition: background 0.15s; }
+  tbody tr:last-child { border-bottom: none; }
+  tbody tr:hover { background: var(--highlight); }
+  tbody td { padding: 9px 14px; color: var(--text); vertical-align: top; line-height: 1.6; }
+  tbody td:first-child { font-weight: 600; color: #fff; }
+
+  /* ── QUIZ ── */
+  .quiz-toggle {
+    margin-top: 24px; display: inline-flex; align-items: center; gap: 8px;
+    padding: 9px 18px; background: transparent; border: 1px solid var(--accent3);
+    color: var(--accent3); border-radius: 6px; font-family: 'Space Grotesk', sans-serif;
+    font-size: 13px; font-weight: 600; cursor: pointer; transition: all 0.2s;
+  }
+  .quiz-toggle:hover { background: rgba(139,92,246,0.1); }
+  .quiz-section { display: none; margin-top: 16px; }
+  .quiz-section.open { display: block; }
+  .quiz-card { background: var(--surface2); border: 1px solid var(--border); border-radius: 8px; padding: 16px 18px; margin-bottom: 12px; }
+  .quiz-q { font-size: 14px; font-weight: 600; margin-bottom: 12px; color: #fff; }
+  .quiz-options { display: flex; flex-direction: column; gap: 8px; }
+  .quiz-opt {
+    padding: 9px 14px; border-radius: 6px;
+    background: var(--bg); border: 1px solid var(--border);
+    color: var(--text-muted); font-size: 13px; cursor: pointer; transition: all 0.15s; text-align: left;
+  }
+  .quiz-opt:hover { border-color: var(--accent3); color: var(--text); }
+  .quiz-opt.correct { background: rgba(16,185,129,0.1); border-color: var(--green); color: var(--green); }
+  .quiz-opt.wrong { background: rgba(239,68,68,0.1); border-color: var(--red); color: var(--red); }
+  .quiz-explain { margin-top: 10px; padding: 10px 14px; background: var(--highlight); border-radius: 6px; font-size: 13px; color: var(--text-muted); display: none; }
+  .quiz-explain.show { display: block; }
+
+  /* ── MARK DONE ── */
+  .mark-done {
+    display: inline-flex; align-items: center; gap: 6px;
+    margin-top: 20px; padding: 8px 16px;
+    background: transparent; border: 1px solid var(--border);
+    color: var(--text-dim); border-radius: 6px;
+    font-family: 'Space Grotesk', sans-serif; font-size: 12px; cursor: pointer; transition: all 0.2s;
+  }
+  .mark-done:hover { border-color: var(--green); color: var(--green); }
+  .mark-done.done { background: rgba(16,185,129,0.1); border-color: var(--green); color: var(--green); }
+
+  /* ── MOBILE ── */
+  #menu-btn {
+    display: none; position: fixed; top: 16px; right: 16px;
+    z-index: 200; width: 40px; height: 40px;
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 8px; cursor: pointer; font-size: 18px;
+    align-items: center; justify-content: center; color: var(--text);
+  }
+  #top-btn {
+    position: fixed; bottom: 28px; right: 28px;
+    width: 40px; height: 40px; background: var(--accent2);
+    border: none; border-radius: 8px; color: #fff;
+    font-size: 18px; cursor: pointer;
+    opacity: 0; pointer-events: none; transition: opacity 0.3s;
+    display: flex; align-items: center; justify-content: center;
+  }
+  #top-btn.visible { opacity: 1; pointer-events: all; }
+
+  @media (max-width: 768px) {
+    #sidebar { transform: translateX(-100%); }
+    #sidebar.open { transform: none; }
+    #main { margin-left: 0; }
+    .hero, #content { padding-left: 20px; padding-right: 20px; }
+    #menu-btn { display: flex; }
+    .hero-title { font-size: 28px; }
+    .hero-stats { gap: 20px; }
+  }
+</style>
+</head>
+<body>
+
+<nav id="sidebar">
+  <div class="sidebar-header">
+    <div class="sidebar-logo">HADOOP · HDFS · MAKAUT</div>
+    <div class="sidebar-title">Quick Revision Notes</div>
+  </div>
+  <div class="sidebar-search">
+    <input type="text" id="search-box" placeholder="Search topics…" oninput="filterNav(this.value)">
+  </div>
+  <div id="nav-list"></div>
+  <div class="progress-bar">
+    <div class="progress-label"><span>Progress</span><span id="prog-text">0 / 15</span></div>
+    <div class="progress-track"><div class="progress-fill" id="prog-fill"></div></div>
+  </div>
+</nav>
+
+<button id="menu-btn" onclick="toggleSidebar()">☰</button>
+
+<div id="main">
+  <div class="hero">
+    <div class="hero-eyebrow">MAKAUT · Big Data Analytics · Hadoop Module</div>
+    <h1 class="hero-title"><span>Hadoop</span> & HDFS</h1>
+    <p class="hero-sub">Concise · Easy Language · Exam-Ready · All 15 Topics</p>
+    <div class="hero-stats">
+      <div class="stat"><span class="stat-num">15</span><span class="stat-label">Topics</span></div>
+      <div class="stat"><span class="stat-num">3</span><span class="stat-label">Units</span></div>
+      <div class="stat"><span class="stat-num">128MB</span><span class="stat-label">Default Block Size</span></div>
+      <div class="stat"><span class="stat-num">3×</span><span class="stat-label">Default Replication</span></div>
+    </div>
+  </div>
+  <div id="content"></div>
+</div>
+
+<button id="top-btn" onclick="scrollTo({top:0,behavior:'smooth'})">↑</button>
+
+<script>
+const topics = [
+  // ── UNIT I ───────────────────────────────────────────────────
+  {
+    num: 1, unit: "Unit I: Hadoop Basics", title: "Data Format",
+    body: `
+      <div class="def-box">Data format = <span class="hl">how raw data is structured</span> before Hadoop processes it. Hadoop reads data as key-value pairs — the input format decides how raw files become those pairs.</div>
+      <div class="h2">The classic example — NCDC Weather Data</div>
+      <p>The MAKAUT Hadoop syllabus uses <span class="hl">NCDC weather records</span> as the running example throughout. Each record is a fixed-width text line with fields like station ID, date, temperature, and quality codes. This same dataset appears in Topics 1, 2, and 3.</p>
+      <div class="code-block">0029029070999991901010106004+64333+023450FM-12...
+^station  ^date     ^temp quality-code etc.</div>
+      <div class="h2">Common data formats in Hadoop</div>
+      <div class="tbl-wrap"><table><thead><tr><th>Format</th><th>Description</th><th>Notes</th></tr></thead><tbody>
+        <tr><td>Plain text</td><td>One record per line</td><td>Simplest, most common in early examples</td></tr>
+        <tr><td>CSV / TSV</td><td>Comma or tab separated</td><td>Easy to parse, not self-describing</td></tr>
+        <tr><td>Fixed-width</td><td>Each field has a fixed character count</td><td>Used in legacy systems (e.g. NCDC data)</td></tr>
+        <tr><td>SequenceFile</td><td>Hadoop's binary key-value format</td><td>Splittable, compressible — see Topic 15</td></tr>
+        <tr><td>Avro</td><td>Schema-based binary format</td><td>Self-describing, language-neutral — see Topic 14</td></tr>
+        <tr><td>JSON / XML</td><td>Semi-structured text formats</td><td>Not naturally splittable without care</td></tr>
+      </tbody></table></div>
+      <div class="h2">The InputFormat pipeline</div>
+      <p>Hadoop reads input via an <code>InputFormat</code> class which does two things: (1) splits the input into <code>InputSplits</code> assigned to individual mappers, and (2) parses each split into key-value pairs via a <code>RecordReader</code>.</p>
+      <div class="code-block">TextInputFormat (most common default):
+  key   = byte offset of the line (LongWritable)
+  value = text content of the line  (Text)</div>
+      <div class="tip-box">Know the NCDC dataset by name — it appears across multiple topics. Also know: <span class="hl">InputFormat → InputSplit → RecordReader</span> is the pipeline that converts raw files into Map input.</div>`,
+    quiz: [
+      { q: "What does TextInputFormat use as the key for each record?", opts: ["Line number", "Byte offset of line start", "The first word of the line", "Timestamp"], ans: 1, explain: "TextInputFormat uses the byte offset (LongWritable) as key and the line content (Text) as value." },
+      { q: "Which data format is NOT naturally splittable across HDFS blocks?", opts: ["SequenceFile", "CSV", "JSON/XML", "Avro"], ans: 2, explain: "JSON/XML are not naturally splittable because records can span block boundaries — requires careful handling." }
+    ]
+  },
+  {
+    num: 2, unit: "Unit I: Hadoop Basics", title: "Analyzing Data with Hadoop",
+    body: `
+      <p>The canonical MapReduce example: <span class="hl">find the maximum temperature per year</span> from the NCDC weather dataset. This exact program is the most common MapReduce exam question.</p>
+      <div class="h2">The 3 parts of a MapReduce program</div>
+      <div class="h3">1. Mapper — extract (year, temperature)</div>
+      <p>For each line, extract year (positions 15–19) and temperature (positions 87–92). Emit only if temperature is valid (not a missing-value sentinel) and quality code passes check.</p>
+      <div class="code-block">class MaxTemperatureMapper extends Mapper&lt;LongWritable, Text, Text, IntWritable&gt; {
+  void map(...) {
+    String year = line.substring(15, 19);
+    int temp  = parseTemperature(line.substring(87, 92));
+    if (temp != MISSING && quality.matches("[01459]"))
+      context.write(new Text(year), new IntWritable(temp));
+  }
+}</div>
+      <div class="h3">2. Reducer — find max temperature per year</div>
+      <p>For each year key, receive all temperatures and emit the maximum.</p>
+      <div class="code-block">class MaxTemperatureReducer extends Reducer&lt;Text, IntWritable, Text, IntWritable&gt; {
+  void reduce(Text key, Iterable&lt;IntWritable&gt; values, ...) {
+    int max = Integer.MIN_VALUE;
+    for (IntWritable v : values) max = Math.max(max, v.get());
+    context.write(key, new IntWritable(max));
+  }
+}</div>
+      <div class="h3">3. Driver — ties it all together</div>
+      <div class="code-block">Job job = Job.getInstance();
+job.setMapperClass(MaxTemperatureMapper.class);
+job.setReducerClass(MaxTemperatureReducer.class);
+job.setOutputKeyClass(Text.class);
+job.setOutputValueClass(IntWritable.class);
+FileInputFormat.addInputPath(job, new Path(args[0]));
+FileOutputFormat.setOutputPath(job, new Path(args[1]));
+job.waitForCompletion(true);</div>
+      <div class="note-box">Hadoop supports <span class="hl">local (standalone) mode</span> where MapReduce runs on a single JVM without HDFS — great for development and debugging before running on a real cluster.</div>
+      <div class="tip-box">The max-temperature program is <span class="hl">THE</span> most tested Hadoop exam program. Memorise: Mapper emits (year, temp) with validity check; Reducer takes max() over the Iterable. Examiners also ask for min-temperature or average variants — same structure, different aggregation.</div>`,
+    quiz: [
+      { q: "In the max-temperature Mapper, what two checks are done before emitting?", opts: ["Length and format", "Temperature is not MISSING and quality code matches [01459]", "Year is valid and file exists", "Temperature > 0 and year > 1900"], ans: 1, explain: "The Mapper checks: (1) temp is not the MISSING sentinel value, and (2) quality code matches the valid pattern [01459]." },
+      { q: "What is the purpose of local/standalone mode in Hadoop?", opts: ["Testing with full cluster", "Running without HDFS or cluster — for development and debugging", "Connecting to cloud storage", "Processing real-time data"], ans: 1, explain: "Local mode runs MapReduce on a single JVM without HDFS — ideal for fast development and debugging before cluster deployment." }
+    ]
+  },
+  {
+    num: 3, unit: "Unit I: Hadoop Basics", title: "Scaling Out",
+    body: `
+      <p>A single machine works for small data. The whole point of Hadoop is scaling to <span class="hl">massive data across many machines</span>. This is done by distributing input splits across the cluster.</p>
+      <div class="h2">5-step data flow for scaled-out processing</div>
+      <ol class="numbered">
+        <li><span class="hl">Input splitting</span> — dataset is divided into fixed-size splits (≈ 128MB HDFS block size)</li>
+        <li><span class="hl">Map task assignment</span> — Hadoop creates one Map task per split, scheduled on the node holding that split (data locality)</li>
+        <li><span class="hl">Map execution</span> — Map tasks run in parallel, writing intermediate output to local disk</li>
+        <li><span class="hl">Shuffle</span> — Intermediate (key, value) pairs are partitioned and sent to Reduce tasks over the network</li>
+        <li><span class="hl">Reduce execution</span> — Reduce tasks run in parallel, writing final output to HDFS</li>
+      </ol>
+      <div class="h2">Data locality — the most important concept here</div>
+      <div class="def-box">Data locality = run computation <span class="hl">on the same node where data already lives</span>, rather than moving data over the network. Network bandwidth is much scarcer than disk read speed, so this saves the biggest resource.</div>
+      <div class="h2">3 levels of locality (best → worst)</div>
+      <div class="tbl-wrap"><table><thead><tr><th>Level</th><th>What happens</th><th>Cost</th></tr></thead><tbody>
+        <tr><td>Data-local</td><td>Map task runs on the exact node storing the split</td><td>No network transfer — fastest ✓</td></tr>
+        <tr><td>Rack-local</td><td>Different node, same rack as the data</td><td>Rack-internal transfer — moderate</td></tr>
+        <tr><td>Off-rack</td><td>Different rack entirely</td><td>Inter-rack transfer — slowest, avoided when possible</td></tr>
+      </tbody></table></div>
+      <div class="h2">Why MapReduce scales (nearly) linearly</div>
+      <ul class="bullets">
+        <li>Map tasks are <span class="hl">fully independent</span> — run with full parallelism limited only by cluster size</li>
+        <li>Doubling nodes roughly halves the Map phase time (with even data distribution)</li>
+        <li>The shuffle is the main bottleneck — this motivates using <span class="hl">combiners</span> to reduce shuffle traffic</li>
+        <li>Node failures at scale are expected — Hadoop auto-reschedules failed tasks on healthy nodes</li>
+      </ul>
+      <div class="tip-box">"Explain how Hadoop scales out a MapReduce job" — cover: 5-step data flow + 3 locality levels with reasoning + automatic fault recovery. <span class="hl">Data locality is the single most important concept to mention.</span></div>`,
+    quiz: [
+      { q: "What is data locality in Hadoop?", opts: ["Storing data in a local database", "Running computation on the same node where data lives, avoiding network transfer", "Keeping data within one rack", "Compressing data before processing"], ans: 1, explain: "Data locality = schedule Map tasks on the node that already holds the input split, saving expensive network I/O." },
+      { q: "Which level of data locality is slowest?", opts: ["Data-local", "Rack-local", "Off-rack", "All are the same"], ans: 2, explain: "Off-rack locality is slowest — data must travel across racks, using costly inter-rack network bandwidth." }
+    ]
+  },
+  {
+    num: 4, unit: "Unit I: Hadoop Basics", title: "Hadoop Streaming",
+    body: `
+      <div class="def-box">Hadoop Streaming = a utility that lets you write MapReduce programs in <span class="hl">any language</span> (Python, Ruby, shell, etc.) by communicating via <span class="hl">standard input/output (stdin/stdout)</span> as tab-separated text.</div>
+      <div class="h2">Why Streaming exists</div>
+      <ul class="bullets">
+        <li>Not everyone knows Java — Streaming lets Python/Ruby/shell programmers use Hadoop</li>
+        <li>Reuse existing Unix tools (<code>grep</code>, <code>awk</code>, <code>wc</code>) directly as Map or Reduce steps</li>
+        <li>Faster prototyping — scripting languages iterate faster than Java compile-run cycles</li>
+      </ul>
+      <div class="h2">How it works (super simple)</div>
+      <p>Hadoop launches your script as a <span class="hl">subprocess</span>. For the Mapper: Hadoop feeds input lines to stdin, your script writes <code>key\tvalue</code> pairs to stdout. Hadoop reads that stdout, treating text before the first tab as key and the rest as value. Same in reverse for Reducer.</p>
+      <div class="code-block"># Python word count mapper
+import sys
+for line in sys.stdin:
+    for word in line.strip().split():
+        print(f"{word}\t1")
+
+# Python word count reducer
+import sys
+from itertools import groupby
+pairs = (line.strip().split('\t') for line in sys.stdin)
+for word, group in groupby(pairs, key=lambda x: x[0]):
+    print(f"{word}\t{sum(1 for _ in group)}")</div>
+      <div class="h2">Command to run a Streaming job</div>
+      <div class="code-block">hadoop jar hadoop-streaming.jar \
+  -input  /input/path \
+  -output /output/path \
+  -mapper  mapper.py \
+  -reducer reducer.py \
+  -file mapper.py -file reducer.py</div>
+      <div class="h2">Strengths vs Limitations</div>
+      <div class="tbl-wrap"><table><thead><tr><th>Strengths</th><th>Limitations</th></tr></thead><tbody>
+        <tr><td>Any language with stdin/stdout</td><td>Text-based = serialization overhead vs native Java</td></tr>
+        <tr><td>Reuse existing Unix tools</td><td>Cannot use custom Writable types directly</td></tr>
+        <tr><td>Fast prototyping, low barrier</td><td>Generally slower than native Java MapReduce</td></tr>
+        <tr><td>Good for text-oriented transforms</td><td>Less control over advanced Hadoop APIs</td></tr>
+      </tbody></table></div>
+      <div class="tip-box">Know the exact mechanism: <span class="hl">stdin/stdout with tab-separated key-value text lines</span>, script runs as subprocess. Be ready to write a simple Python Mapper/Reducer (word count). Also know the <code>hadoop jar hadoop-streaming.jar</code> command structure.</div>`,
+    quiz: [
+      { q: "How does Hadoop Streaming communicate with the Mapper/Reducer script?", opts: ["HTTP requests", "Sockets with binary protocol", "Standard input/output (stdin/stdout) as tab-separated text", "RPC calls"], ans: 2, explain: "Streaming uses stdin/stdout — Hadoop feeds lines to the script's stdin, script writes key\\tvalue pairs to stdout." },
+      { q: "What is the main limitation of Hadoop Streaming compared to native Java?", opts: ["Cannot process text files", "Slower due to text serialization overhead and process startup cost", "Works only with Python", "Cannot use HDFS"], ans: 1, explain: "Text-based I/O adds serialization overhead and subprocess startup cost, making Streaming generally slower than native Java MapReduce." }
+    ]
+  },
+  {
+    num: 5, unit: "Unit I: Hadoop Basics", title: "Hadoop Pipes",
+    body: `
+      <div class="def-box">Hadoop Pipes = the <span class="hl">C++ interface</span> to Hadoop MapReduce. Unlike Streaming (text via stdin/stdout), Pipes uses a <span class="hl">binary protocol over sockets</span> to communicate between the Java Hadoop framework and the C++ process.</div>
+      <div class="h2">Why Pipes exists</div>
+      <ul class="bullets">
+        <li><span class="hl">Performance:</span> Some scientific/numerical workloads are written in C++ for raw speed — Pipes lets them use MapReduce without rewriting in Java</li>
+        <li><span class="hl">Existing C++ codebases:</span> Organisations can reuse existing C++ libraries within Hadoop</li>
+        <li><span class="hl">Binary efficiency:</span> Socket-based binary protocol is faster than text-based stdin/stdout of Streaming</li>
+      </ul>
+      <div class="h2">How it works</div>
+      <p>Each TaskTracker launches the C++ program as a separate process and communicates over a <span class="hl">persistent socket connection</span> using a binary protocol. Java handles scheduling, shuffle, fault tolerance — C++ handles the Map/Reduce logic.</p>
+      <div class="code-block">// C++ Mapper (simplified Hadoop Pipes)
+class WordCountMap : public HadoopPipes::Mapper {
+  void map(HadoopPipes::MapContext& context) {
+    for (auto& word : split(context.getInputValue()))
+      context.emit(word, "1");
+  }
+};</div>
+      <div class="h2">Streaming vs Pipes — the comparison you must know</div>
+      <div class="tbl-wrap"><table><thead><tr><th>Aspect</th><th>Hadoop Streaming</th><th>Hadoop Pipes</th></tr></thead><tbody>
+        <tr><td>Language</td><td>Any language (Python, Ruby, shell…)</td><td>C++ specifically</td></tr>
+        <tr><td>Communication</td><td>Text via stdin / stdout</td><td>Binary protocol via sockets</td></tr>
+        <tr><td>Performance</td><td>Lower (text parsing overhead)</td><td>Higher (binary, persistent connection)</td></tr>
+        <tr><td>Use case</td><td>Scripting, quick prototypes, Unix tool reuse</td><td>High-performance native code, C++ libraries</td></tr>
+        <tr><td>Complexity</td><td>Simple — any script works</td><td>More complex — requires Pipes API + C++ compile</td></tr>
+      </tbody></table></div>
+      <div class="tip-box">"Compare Hadoop Streaming and Hadoop Pipes" is a frequent MAKAUT question. <span class="hl">Core distinction: Streaming = text stdin/stdout, any language; Pipes = binary socket, C++ only, higher performance.</span> Memorise the comparison table above.</div>`,
+    quiz: [
+      { q: "What communication method does Hadoop Pipes use?", opts: ["Text via stdin/stdout", "HTTP REST API", "Binary protocol via sockets", "Shared memory"], ans: 2, explain: "Hadoop Pipes uses a binary protocol over sockets — more efficient than Streaming's text-based stdin/stdout." },
+      { q: "Hadoop Pipes is designed for which language?", opts: ["Python", "Java", "C++", "Any language"], ans: 2, explain: "Hadoop Pipes is specifically for C++ — it's the C++ interface to Hadoop MapReduce." }
+    ]
+  },
+
+  // ── UNIT II ──────────────────────────────────────────────────
+  {
+    num: 6, unit: "Unit II: HDFS", title: "Design of HDFS",
+    body: `
+      <div class="def-box">HDFS (Hadoop Distributed File System) = a distributed file system designed to store <span class="hl">very large files reliably</span>, streaming them at high bandwidth, on clusters of <span class="hl">commodity (cheap, off-the-shelf) hardware</span>.</div>
+      <div class="h2">3 design goals (what HDFS is built FOR)</div>
+      <ul class="bullets">
+        <li><span class="hl">Very large files:</span> Designed for GBs to TBs per file — not for millions of tiny files (each file's metadata consumes NameNode RAM)</li>
+        <li><span class="hl">Streaming data access:</span> Write-once, read-many-times pattern. High-throughput sequential reads, NOT low-latency random access</li>
+        <li><span class="hl">Commodity hardware:</span> Runs on cheap, failure-prone machines. Assumes hardware failure is normal — handles it in software</li>
+      </ul>
+      <div class="h2">What HDFS is NOT good for</div>
+      <div class="warn-box">
+        <ul class="bullets">
+          <li><span class="hl">Low-latency access:</span> Optimised for throughput, not millisecond response times (use HBase for that)</li>
+          <li><span class="hl">Lots of small files:</span> NameNode keeps all metadata in RAM — millions of tiny files exhaust its memory even if total data size is small</li>
+          <li><span class="hl">Multiple writers / arbitrary modifications:</span> HDFS files have exactly one writer; writes are always appends — no random-offset writes</li>
+        </ul>
+      </div>
+      <div class="h2">HDFS Block — the storage unit</div>
+      <div class="def-box">An HDFS block = <span class="hl">128MB by default</span> (was 64MB in older Hadoop). Files are split into block-sized chunks, each stored independently across the cluster. If a file is smaller than 128MB, it still occupies only the space it needs.</div>
+      <div class="h2">Why such large blocks (128MB vs typical 4KB disk block)?</div>
+      <ul class="bullets">
+        <li><span class="hl">Seek time vs transfer time:</span> Time to find the start of a block is tiny compared to time to read 128MB — large blocks make seek overhead negligible</li>
+        <li><span class="hl">Less NameNode metadata:</span> Fewer, larger blocks = less metadata to track in NameNode RAM</li>
+        <li><span class="hl">Sequential I/O:</span> HDFS is designed for sequential reads — large blocks match this pattern perfectly</li>
+      </ul>
+      <div class="h2">Benefits of the block abstraction</div>
+      <ul class="bullets">
+        <li>File can be <span class="hl">larger than any single disk</span> — blocks spread across many nodes</li>
+        <li>Fixed size simplifies storage management</li>
+        <li>Each block independently replicated for <span class="hl">fault tolerance</span></li>
+      </ul>
+      <div class="tip-box">"Explain the design goals of HDFS" must cover: large files, streaming/write-once-read-many, commodity hardware. Also know what HDFS is NOT good for (equally tested). The 128MB block size reasoning (seek-time vs transfer-time) is the key justification examiners look for.</div>`,
+    quiz: [
+      { q: "What is the default HDFS block size?", opts: ["4KB", "64MB", "128MB", "256MB"], ans: 2, explain: "Default HDFS block size is 128MB (was 64MB in older Hadoop versions)." },
+      { q: "Which of the following is HDFS NOT designed for?", opts: ["Very large files", "Sequential streaming reads", "Low-latency random access", "Commodity hardware"], ans: 2, explain: "HDFS is NOT designed for low-latency access — it's optimised for high-throughput sequential reads (HBase addresses low-latency needs)." }
+    ]
+  },
+  {
+    num: 7, unit: "Unit II: HDFS", title: "HDFS Concepts",
+    body: `
+      <p>The core architectural pieces of HDFS — <span class="hl">NameNode, DataNode</span>, replication, and the mechanisms that make it reliable at scale.</p>
+      <div class="h2">NameNode — the master</div>
+      <div class="def-box">NameNode = the master server that manages the <span class="hl">filesystem namespace and metadata</span> — the directory tree of all files, the mapping of files to blocks, and which DataNodes hold which block replicas. It does <span class="hl">NOT store actual file data</span>, only metadata.</div>
+      <p>NameNode keeps all metadata <span class="hl">in RAM</span> for fast access. Persisted to disk via two files:</p>
+      <ul class="bullets">
+        <li><span class="hl">fsimage</span> — a full snapshot of the filesystem metadata</li>
+        <li><span class="hl">edit log</span> — record of all changes since the last fsimage snapshot</li>
+      </ul>
+      <div class="h2">DataNode — the workers</div>
+      <div class="def-box">DataNodes = worker nodes that store the <span class="hl">actual block data</span> on their local disks. They send periodic <span class="hl">heartbeats and block reports</span> to the NameNode to confirm they're alive and to report which blocks they hold.</div>
+      <div class="h2">Secondary NameNode — the biggest misconception</div>
+      <div class="warn-box">The Secondary NameNode is <span class="hl">NOT a hot standby / backup NameNode</span> — this is the most common exam mistake. Its real job: periodically <span class="hl">merging fsimage + edit log</span> into a new checkpoint, preventing the edit log from growing unboundedly large. It cannot take over automatically if the primary NameNode fails.</div>
+      <div class="h2">Replication — default factor of 3</div>
+      <p>Each block is replicated on <span class="hl">3 DataNodes</span> using a <span class="hl">rack-aware placement policy</span>:</p>
+      <ul class="bullets">
+        <li><span class="hl">Replica 1:</span> on the node writing the data (same rack as writer)</li>
+        <li><span class="hl">Replica 2:</span> on a <span class="hl">different rack</span> — protects against entire-rack failure</li>
+        <li><span class="hl">Replica 3:</span> on a different node in the <span class="hl">same rack as replica 2</span> — balances reliability vs bandwidth</li>
+      </ul>
+      <div class="h2">HDFS Federation (for very large clusters)</div>
+      <p>A single NameNode's RAM can become a bottleneck. <span class="hl">HDFS Federation</span> allows multiple independent NameNodes, each managing its own namespace portion, all sharing the same DataNode pool — horizontally scaling the metadata layer.</p>
+      <div class="h2">HDFS High Availability (HA)</div>
+      <p>HDFS HA runs a pair of NameNodes — one <span class="hl">Active</span>, one <span class="hl">Standby</span> — sharing edit log storage via a <span class="hl">Quorum Journal Manager</span>. The Standby can take over almost instantly if the Active fails, without data loss.</p>
+      <div class="tip-box">Highest-yield topic in the module. Must know: NameNode vs DataNode roles, fsimage + edit log, <span class="hl">Secondary NameNode = checkpointer NOT backup</span>, 3-replica rack-awareness placement (1 local, 1 different rack, 1 same rack as #2), Federation vs HA. Draw the architecture diagram in your exam.</div>`,
+    quiz: [
+      { q: "What does the Secondary NameNode actually do?", opts: ["Acts as hot standby if NameNode fails", "Stores actual file data", "Periodically merges fsimage and edit log into a new checkpoint", "Manages replication of blocks"], ans: 2, explain: "Secondary NameNode merges fsimage + edit log to prevent the edit log from growing too large. It is NOT a backup NameNode." },
+      { q: "In the default rack-aware replication, where does replica 2 go?", opts: ["Same node as replica 1", "Same rack as replica 1", "A different rack from replica 1", "A different DataNode pool"], ans: 2, explain: "Replica 2 goes to a different rack — this protects against an entire rack going down." }
+    ]
+  },
+  {
+    num: 8, unit: "Unit II: HDFS", title: "Java Interface (to HDFS)",
+    body: `
+      <div class="def-box">Hadoop provides a Java API to interact with HDFS — reading files, writing files, querying metadata — all abstracted via the <span class="hl">FileSystem abstract class</span>.</div>
+      <div class="h2">FileSystem — the key abstraction</div>
+      <p>FileSystem is Hadoop's general-purpose filesystem API. HDFS is just one implementation (<code>DistributedFileSystem</code>) — the <span class="hl">same API works for local filesystem, Amazon S3, and other backends</span>. This portability is what makes application code backend-independent.</p>
+      <div class="h2">Key classes to know</div>
+      <div class="tbl-wrap"><table><thead><tr><th>Class</th><th>What it does</th></tr></thead><tbody>
+        <tr><td><code>FileSystem</code></td><td>Abstract base class for any supported filesystem (HDFS, local, S3, etc.)</td></tr>
+        <tr><td><code>Path</code></td><td>Represents a file/directory location — like Java's <code>File</code> class</td></tr>
+        <tr><td><code>FSDataInputStream</code></td><td>Extends DataInputStream with random-access <code>seek()</code> support for reading</td></tr>
+        <tr><td><code>FSDataOutputStream</code></td><td>Extends DataOutputStream for writing — HDFS only supports append, not seek-and-write</td></tr>
+        <tr><td><code>FileStatus</code></td><td>Filesystem metadata: length, block size, replication factor, owner, permissions</td></tr>
+        <tr><td><code>Configuration</code></td><td>Holds config params from core-site.xml, hdfs-site.xml, etc.</td></tr>
+      </tbody></table></div>
+      <div class="h2">Reading a file from HDFS</div>
+      <div class="code-block">FileSystem fs = FileSystem.get(URI.create("hdfs://host/file.txt"), conf);
+InputStream in = fs.open(new Path("/file.txt"));
+IOUtils.copyBytes(in, System.out, 4096, false);
+IOUtils.closeStream(in);</div>
+      <div class="h2">Writing a file to HDFS</div>
+      <div class="code-block">FileSystem fs = FileSystem.get(conf);
+OutputStream out = fs.create(new Path("/output/file.txt"));
+IOUtils.copyBytes(localInputStream, out, conf);
+out.close();</div>
+      <div class="h2">Common FileSystem operations</div>
+      <div class="code-block">fs.exists(path)            // check if path exists
+fs.mkdirs(path)            // create directory tree
+fs.delete(path, recursive) // delete file or dir
+fs.listStatus(path)        // list directory contents
+fs.rename(src, dst)        // rename / move</div>
+      <div class="tip-box">Key exam insight: <span class="hl">FileSystem is abstract</span> — same code works for HDFS, local, S3. Know the read code (open → FSDataInputStream) and write code (create → FSDataOutputStream). Know what FileStatus provides (size, block size, replication, owner).</div>`,
+    quiz: [
+      { q: "Why is FileSystem an abstract class?", opts: ["To hide the block size", "So the same API works across multiple storage backends (HDFS, S3, local)", "To prevent subclassing", "Because HDFS has no files"], ans: 1, explain: "FileSystem abstraction allows the same application code to work with HDFS, local filesystem, S3, etc. — switching backends without code changes." },
+      { q: "Which class provides metadata like file size, block size, replication, and owner?", opts: ["FileSystem", "FSDataInputStream", "FileStatus", "Configuration"], ans: 2, explain: "FileStatus encapsulates filesystem metadata for a file/directory: length, block size, replication factor, modification time, owner, permissions." }
+    ]
+  },
+  {
+    num: 9, unit: "Unit II: HDFS", title: "Data Flow",
+    body: `
+      <p>Understanding exactly what happens when a client <span class="hl">reads or writes a file in HDFS</span> is one of the most consistently tested topics. Draw both diagrams in your exam.</p>
+      <div class="h2">Anatomy of a file READ (6 steps)</div>
+      <ol class="numbered">
+        <li>Client calls <code>open()</code> on <span class="hl">DistributedFileSystem</span></li>
+        <li>DistributedFileSystem contacts the <span class="hl">NameNode (via RPC)</span> to get block locations. NameNode returns DataNode addresses sorted by proximity to client</li>
+        <li>Client gets an <code>FSDataInputStream</code> (wrapping a <code>DFSInputStream</code>) back</li>
+        <li>Client calls <code>read()</code> — DFSInputStream connects to the <span class="hl">closest DataNode</span> for block 1 and streams data</li>
+        <li>At the end of each block, DFSInputStream <span class="hl">transparently connects to the next DataNode</span> for the next block — client sees a continuous stream</li>
+        <li>If a DataNode fails or returns corrupt data, DFSInputStream <span class="hl">automatically retries from the next-closest replica</span> and reports to NameNode</li>
+      </ol>
+      <div class="code-block">Client → NameNode: "where is /file.txt?"
+NameNode → Client: "block 1 is on DN1, DN3, DN5 (sorted by distance)"
+Client → DN1: read block 1  (closest replica)
+Client → DN3: read block 2  (transparent to application)</div>
+      <div class="h2">Anatomy of a file WRITE (7 steps)</div>
+      <ol class="numbered">
+        <li>Client calls <code>create()</code> on <span class="hl">DistributedFileSystem</span></li>
+        <li>DistributedFileSystem makes an <span class="hl">RPC call to NameNode</span> to create a new file entry (checks permissions, file doesn't already exist)</li>
+        <li>NameNode returns an <code>FSDataOutputStream</code> (wrapping a <code>DFSOutputStream</code>)</li>
+        <li>Client writes data → DFSOutputStream splits into <span class="hl">packets</span> → queued for a <span class="hl">DataStreamer</span> thread → NameNode allocates a block and picks a pipeline of DataNodes (e.g. DN-A → DN-B → DN-C)</li>
+        <li>Packets flow through the <span class="hl">replication pipeline</span>: DN-A stores and forwards to DN-B, DN-B stores and forwards to DN-C</li>
+        <li>Each DataNode sends an <span class="hl">acknowledgement (ack)</span> back. Packet is removed from the <span class="hl">ack queue</span> only when all DataNodes confirm</li>
+        <li>Client calls <code>close()</code> — flushes remaining packets, waits for all acks, then tells NameNode the file is complete</li>
+      </ol>
+      <div class="code-block">Write pipeline (replication factor 3):
+  Client → DataNode A → DataNode B → DataNode C
+  Acks flow back:  C → B → A → Client</div>
+      <div class="tip-box">This is asked <span class="hl">almost every semester</span> — "explain data flow when a client reads/writes a file in HDFS" (8-10 marks). Key terms: DistributedFileSystem, FSDataInputStream/OutputStream, DFSInputStream/OutputStream, DataStreamer, ack queue, replication pipeline. Draw both diagrams.</div>`,
+    quiz: [
+      { q: "In HDFS write, what is the 'ack queue'?", opts: ["A queue of files waiting to be written", "Packets awaiting acknowledgement from DataNodes — removed only when all DataNodes confirm", "The NameNode's request queue", "Packets that failed to write"], ans: 1, explain: "The ack queue holds packets that are waiting for acknowledgement from all DataNodes in the pipeline. A packet is only removed once all confirm receipt." },
+      { q: "When a DataNode fails during a READ, what does DFSInputStream do?", opts: ["Fails the entire job", "Waits for DataNode to recover", "Automatically retries from the next closest replica and reports to NameNode", "Asks the client to retry"], ans: 2, explain: "DFSInputStream automatically switches to the next closest replica of the block and informs the NameNode of the failed DataNode." }
+    ]
+  },
+
+  // ── UNIT III ─────────────────────────────────────────────────
+  {
+    num: 10, unit: "Unit III: Hadoop I/O", title: "Hadoop I/O Overview",
+    body: `
+      <p>Hadoop I/O = the umbrella term for lower-level mechanisms Hadoop uses to <span class="hl">move and store data efficiently and reliably</span> at petabyte scale.</p>
+      <div class="h2">Why Hadoop needs its own I/O layer</div>
+      <p>Hadoop moves enormous amounts of data: across the network during the shuffle, to/from disk during every Map/Reduce task, and across the cluster during replication. Without purpose-built tools, naive I/O (no integrity checks, no compression, slow serialization) would be both unreliable and too slow.</p>
+      <div class="h2">The 4 pillars of Hadoop I/O</div>
+      <div class="tbl-wrap"><table><thead><tr><th>Pillar</th><th>What it does</th><th>Covered in</th></tr></thead><tbody>
+        <tr><td>Data Integrity</td><td>Detects and recovers from silent data corruption using checksums</td><td>Topic 11</td></tr>
+        <tr><td>Compression</td><td>Reduces disk space and network bandwidth; trades CPU for savings</td><td>Topic 12</td></tr>
+        <tr><td>Serialization</td><td>Converts in-memory objects to byte streams for storage/transmission</td><td>Topics 13 & 14</td></tr>
+        <tr><td>File-based data structures</td><td>Binary file formats (SequenceFile, MapFile) for key-value storage at scale</td><td>Topic 15</td></tr>
+      </tbody></table></div>
+      <div class="note-box">A typical large HDFS file uses <span class="hl">all three simultaneously</span>: serialized (SequenceFile of Writable pairs) + compressed (Snappy/Gzip) + protected by checksums. Understanding each piece lets you reason about how they work together.</div>
+      <div class="tip-box">If asked "What is Hadoop I/O?", structure your answer around these <span class="hl">4 pillars</span> with one line each. This shows the examiner you understand the full picture before diving into specifics.</div>`,
+    quiz: [
+      { q: "What are the 4 pillars of Hadoop I/O?", opts: ["Read, Write, Seek, Delete", "Data Integrity, Compression, Serialization, File-based data structures", "MapReduce, HDFS, YARN, ZooKeeper", "Hadoop, Spark, Hive, Pig"], ans: 1, explain: "The 4 pillars of Hadoop I/O are: Data Integrity (checksums), Compression, Serialization (Writable/Avro), and File-based data structures (SequenceFile/MapFile)." }
+    ]
+  },
+  {
+    num: 11, unit: "Unit III: Hadoop I/O", title: "Data Integrity",
+    body: `
+      <p>With petabytes of data across thousands of disks, <span class="hl">bit-level corruption is a statistical certainty</span>, not a rare edge case. HDFS actively detects and recovers from it.</p>
+      <div class="h2">Checksumming — the core mechanism</div>
+      <div class="def-box">A checksum = a small fixed-size value computed from a larger data block using a hash function. HDFS uses <span class="hl">CRC-32</span> by default. If even one bit changes in the data, the checksum changes (with extremely high probability), revealing corruption.</div>
+      <div class="h2">How HDFS uses checksums — 4 steps</div>
+      <ol class="numbered">
+        <li>HDFS computes a checksum for every <span class="hl">512 bytes</span> of data as it is written</li>
+        <li>DataNode stores checksums in a <span class="hl">separate hidden metadata file</span> alongside the block data</li>
+        <li>When a client reads data, it <span class="hl">recomputes the checksum</span> and compares — mismatch = corruption detected, client reports to NameNode and retries from a different replica</li>
+        <li><span class="hl">DataBlockScanner</span> background thread on each DataNode periodically re-verifies all stored blocks, proactively catching "bit rot" before a client ever reads it</li>
+      </ol>
+      <div class="code-block">Read with checksum verification:
+1. Client requests block from DataNode
+2. DataNode sends: data + stored checksum
+3. Client recomputes checksum from received data
+4. Compare:
+   MATCH    → data valid, proceed
+   MISMATCH → report to NameNode + retry from different replica</div>
+      <div class="h2">Recovery from corruption</div>
+      <p>If corruption is detected on a replica, NameNode <span class="hl">marks that replica as corrupt</span> and schedules a new copy to be made from a healthy replica — restoring the replication factor. All transparent to the application.</p>
+      <div class="h2">LocalFileSystem and ChecksumFileSystem</div>
+      <ul class="bullets">
+        <li><span class="hl">LocalFileSystem</span> also checksums local files, storing them in a hidden <code>.filename.crc</code> file</li>
+        <li><span class="hl">ChecksumFileSystem</span> is a wrapper that adds checksum verification to ANY FileSystem that doesn't have it built in</li>
+      </ul>
+      <div class="tip-box">Know: checksum algorithm = <span class="hl">CRC-32</span>, chunk size = <span class="hl">512 bytes</span>. Know the full cycle: write → store checksum → read → recompute → compare → report/retry. Know the <span class="hl">DataBlockScanner</span> for proactive background verification. Recovery process (mark corrupt, re-replicate) is frequently tested.</div>`,
+    quiz: [
+      { q: "What checksum algorithm does HDFS use by default?", opts: ["MD5", "SHA-256", "CRC-32", "SHA-1"], ans: 2, explain: "HDFS uses CRC-32 as the default checksum algorithm, computed for every 512 bytes of data." },
+      { q: "What is the role of DataBlockScanner?", opts: ["Scans incoming data for viruses", "Background thread that periodically re-verifies all stored blocks against their checksums", "Manages block replication", "Monitors network traffic"], ans: 1, explain: "DataBlockScanner is a background thread on each DataNode that proactively checks all stored blocks for corruption — catching 'bit rot' before clients encounter it." }
+    ]
+  },
+  {
+    num: 12, unit: "Unit III: Hadoop I/O", title: "Compression",
+    body: `
+      <p>Compression <span class="hl">trades CPU time for reduced storage space and network bandwidth</span> — both precious in Big Data. Compressing the MapReduce shuffle is especially impactful.</p>
+      <div class="h2">Why compression matters in Hadoop</div>
+      <ul class="bullets">
+        <li><span class="hl">Storage savings:</span> Less disk space per unit of data across the cluster</li>
+        <li><span class="hl">Network savings:</span> Smaller shuffle data = less bottleneck in the most expensive phase of MapReduce</li>
+        <li><span class="hl">Faster I/O:</span> Reading compressed data from disk can be faster than uncompressed if the job is I/O-bound</li>
+      </ul>
+      <div class="h2">Compression codecs comparison</div>
+      <div class="tbl-wrap"><table><thead><tr><th>Codec</th><th>Extension</th><th>Splittable?</th><th>Ratio</th><th>Speed</th></tr></thead><tbody>
+        <tr><td>Gzip</td><td>.gz</td><td>❌ No</td><td>Good</td><td>Medium</td></tr>
+        <tr><td>Bzip2</td><td>.bz2</td><td>✅ Yes</td><td>Best (highest)</td><td>Slow</td></tr>
+        <tr><td>LZO</td><td>.lzo</td><td>✅ Yes (with index)</td><td>Lower</td><td>Very fast</td></tr>
+        <tr><td>Snappy</td><td>.snappy</td><td>❌ No (used within blocks)</td><td>Lower</td><td>Fastest</td></tr>
+        <tr><td>Deflate</td><td>.deflate</td><td>❌ No</td><td>Good</td><td>Medium</td></tr>
+      </tbody></table></div>
+      <div class="h2">Splittability — THE critical concept</div>
+      <div class="warn-box">MapReduce splits input files at HDFS block boundaries to assign work to Map tasks. If a codec <span class="hl">cannot be decompressed starting from an arbitrary point</span>, the entire file must be processed by ONE Map task — killing parallelism. <br><br>
+        <span class="hl">Gzip, Snappy, Deflate</span> = NOT splittable → single-mapper bottleneck for large files<br>
+        <span class="hl">Bzip2</span> = IS splittable → has sync points between blocks allowing mid-stream decompression<br>
+        <span class="hl">LZO</span> = splittable only if you build a separate index file
+      </div>
+      <div class="h2">3 solutions to the splittability problem</div>
+      <ul class="bullets">
+        <li>Use <span class="hl">Bzip2</span> — natively splittable (but slower to compress/decompress)</li>
+        <li>Use a <span class="hl">container format</span> like SequenceFile or Avro — container is splittable; individual records/blocks inside are compressed</li>
+        <li><span class="hl">Pre-split then compress</span> — split into ~128MB chunks BEFORE compressing each chunk independently</li>
+      </ul>
+      <div class="h2">Compressing Map output (shuffle optimisation)</div>
+      <div class="code-block">// Compress intermediate map output → reduces shuffle network traffic
+conf.setBoolean("mapreduce.map.output.compress", true);
+conf.setClass("mapreduce.map.output.compress.codec", SnappyCodec.class, ...);</div>
+      <div class="tip-box">Splittability is THE key exam concept. Explain: <span class="hl">Gzip not splittable (no sync points), Bzip2 splittable (has sync points)</span>, why this matters for parallelism. Know all 5 codecs with splittable/ratio/speed. Compressing Map output to help shuffle is a commonly tested optimisation.</div>`,
+    quiz: [
+      { q: "Which compression codec offers the best compression ratio AND is splittable?", opts: ["Gzip", "Snappy", "Bzip2", "LZO"], ans: 2, explain: "Bzip2 has the best compression ratio and is natively splittable (it has synchronization points between blocks). The trade-off is it's slow to compress/decompress." },
+      { q: "Why is Gzip NOT splittable for MapReduce?", opts: ["It's too large", "It cannot be decompressed starting from an arbitrary offset — no sync points", "It requires Java 11", "It compresses too much"], ans: 1, explain: "Gzip has no synchronization points — you must start decompression from the very beginning of the file, so you can't split it at HDFS block boundaries." }
+    ]
+  },
+  {
+    num: 13, unit: "Unit III: Hadoop I/O", title: "Serialization",
+    body: `
+      <div class="def-box">Serialization = converting structured in-memory objects into a <span class="hl">byte stream</span> for network transmission or disk storage. Deserialization = converting back. Every MapReduce key-value pair crossing the network during the shuffle must be serialized.</div>
+      <div class="h2">Why NOT Java's built-in serialization?</div>
+      <div class="warn-box">Java's <code>java.io.Serializable</code> is too heavy for Hadoop:
+        <ul class="bullets" style="margin-top:8px">
+          <li><span class="hl">Not compact:</span> includes class names, version info per object → bloated byte stream</li>
+          <li><span class="hl">Not fast:</span> noticeable CPU overhead, unacceptable at Hadoop's scale</li>
+          <li><span class="hl">No raw byte comparison:</span> Hadoop needs to compare serialized keys as raw bytes during shuffle/sort — Java serialization doesn't support this</li>
+        </ul>
+      </div>
+      <div class="h2">Hadoop's solution — the Writable interface</div>
+      <div class="def-box"><code>org.apache.hadoop.io.Writable</code> = Hadoop's lightweight, fast, compact serialization interface. Defines exactly <span class="hl">2 methods</span>:<br>
+        • <code>write(DataOutput out)</code> — serialize the object<br>
+        • <code>readFields(DataInput in)</code> — deserialize it
+      </div>
+      <div class="h2">Built-in Writable types to know</div>
+      <div class="tbl-wrap"><table><thead><tr><th>Writable type</th><th>Wraps Java type</th></tr></thead><tbody>
+        <tr><td>IntWritable</td><td>int</td></tr>
+        <tr><td>LongWritable</td><td>long</td></tr>
+        <tr><td>Text</td><td>String (UTF-8)</td></tr>
+        <tr><td>BooleanWritable</td><td>boolean</td></tr>
+        <tr><td>FloatWritable / DoubleWritable</td><td>float / double</td></tr>
+        <tr><td>BytesWritable</td><td>byte array</td></tr>
+        <tr><td>NullWritable</td><td>placeholder — zero-length serialization (used when there's no key or value)</td></tr>
+        <tr><td>ArrayWritable</td><td>array of Writable objects</td></tr>
+      </tbody></table></div>
+      <div class="h2">WritableComparable — for keys</div>
+      <p>Map keys must additionally implement <code>WritableComparable</code> (extends both Writable and Comparable) because the shuffle <span class="hl">sorts keys</span>. For efficiency, Hadoop also allows a <code>RawComparator</code> that <span class="hl">compares serialized bytes directly</span> without deserializing — much faster at scale.</p>
+      <div class="code-block">// Minimal custom Writable example
+public class IntWritable implements WritableComparable&lt;IntWritable&gt; {
+  private int value;
+  public void write(DataOutput out)    { out.writeInt(value); }
+  public void readFields(DataInput in) { value = in.readInt(); }
+  public int compareTo(IntWritable o)  { return Integer.compare(this.value, o.value); }
+}</div>
+      <div class="tip-box">Know <span class="hl">why Hadoop avoids Java serialization</span> (3 reasons: not compact, not fast, no raw-byte comparison). Know the 2 Writable methods (write/readFields). Know <span class="hl">WritableComparable</span> — needed for keys because shuffle sorts them. Be ready to implement a simple custom Writable.</div>`,
+    quiz: [
+      { q: "What are the 2 methods defined by the Writable interface?", opts: ["read() and write()", "serialize() and deserialize()", "write(DataOutput) and readFields(DataInput)", "encode() and decode()"], ans: 2, explain: "Writable defines exactly 2 methods: write(DataOutput out) to serialize, and readFields(DataInput in) to deserialize." },
+      { q: "Why must MapReduce keys implement WritableComparable instead of just Writable?", opts: ["Because keys are larger", "Because keys must be sorted during the shuffle phase, requiring a compareTo method", "Because values don't need serialization", "Because Writable doesn't support keys"], ans: 1, explain: "MapReduce sorts all key-value pairs by key during the shuffle. Keys need compareTo() (from Comparable) in addition to serialization (from Writable)." }
+    ]
+  },
+  {
+    num: 14, unit: "Unit III: Hadoop I/O", title: "Avro",
+    body: `
+      <div class="def-box">Apache Avro = a <span class="hl">language-neutral data serialization system</span> that uses <span class="hl">JSON to define schemas</span> and a <span class="hl">compact binary format</span> to encode data. Designed for cross-language data exchange with built-in schema evolution.</div>
+      <div class="h2">Why Avro was created — 3 limitations of Writable</div>
+      <ul class="bullets">
+        <li><span class="hl">Language lock-in:</span> Writable is Java-only — Python, C++, etc. can't easily read Writable data</li>
+        <li><span class="hl">No schema evolution:</span> Writable has no concept of a schema — adding/removing fields over time requires manual, error-prone handling</li>
+        <li><span class="hl">Not self-describing:</span> Without external docs, a Writable byte stream can't describe its own structure</li>
+      </ul>
+      <div class="h2">How Avro works — schema-first</div>
+      <p>Schema is defined in JSON, describing fields and types <span class="hl">independent of any programming language</span>. Data is serialized in compact binary format alongside (or referencing) the schema, so it's always self-describing.</p>
+      <div class="code-block">{
+  "type": "record",
+  "name": "WeatherRecord",
+  "fields": [
+    { "name": "year",        "type": "int"    },
+    { "name": "temperature", "type": "int"    },
+    { "name": "stationId",   "type": "string" }
+  ]
+}</div>
+      <div class="h2">Schema evolution — Avro's killer feature</div>
+      <div class="def-box">Schema resolution = Avro allows the <span class="hl">reader's schema</span> to differ from the <span class="hl">writer's schema</span>, as long as they're compatible. Old data written with an old schema can be read by new code using a new schema.</div>
+      <div class="h2">Compatible schema changes (safe to make)</div>
+      <ul class="bullets">
+        <li><span class="hl">Add a field with a default value</span> — old data (missing the field) reads with the default substituted</li>
+        <li><span class="hl">Remove a field that has a default value</span> — new code simply ignores the absent field</li>
+        <li><span class="hl">Rename a field using aliases</span> — Avro supports aliases specifically for backward-compatible renaming</li>
+      </ul>
+      <div class="h2">Avro data files</div>
+      <p>An Avro data file stores the <span class="hl">schema in the file header</span> (as JSON), followed by serialized binary records. This makes every Avro file <span class="hl">fully self-describing</span> — no external schema registry needed. Avro files also support block-level compression and are <span class="hl">splittable</span>, making them ideal as MapReduce input/output.</p>
+      <div class="h2">Avro vs Writable</div>
+      <div class="tbl-wrap"><table><thead><tr><th>Aspect</th><th>Writable</th><th>Avro</th></tr></thead><tbody>
+        <tr><td>Language support</td><td>Java only</td><td>Language-neutral (Java, Python, C++, etc.)</td></tr>
+        <tr><td>Schema</td><td>None — implicit in code</td><td>Explicit JSON schema stored with data</td></tr>
+        <tr><td>Schema evolution</td><td>Not supported</td><td>Built-in, with clear compatibility rules</td></tr>
+        <tr><td>Self-describing</td><td>No</td><td>Yes — schema travels in the file header</td></tr>
+        <tr><td>Use case</td><td>Internal Hadoop MapReduce key/value types</td><td>Cross-system, cross-language data interchange</td></tr>
+      </tbody></table></div>
+      <div class="tip-box">Avro's two killer features for exams: (1) <span class="hl">language neutrality</span> vs Writable's Java-only, (2) <span class="hl">schema evolution via schema resolution</span>. Know at least 2 compatible schema change examples (add field with default, rename via aliases). The Avro vs Writable comparison table is a high-value exam answer structure.</div>`,
+    quiz: [
+      { q: "What are Avro's 2 killer features over Hadoop Writable?", opts: ["Speed and compression", "Language neutrality and schema evolution", "Smaller file size and faster reads", "XML support and REST API"], ans: 1, explain: "Avro's key advantages over Writable: (1) language-neutral — works with Python, C++, etc. not just Java; (2) schema evolution — reader and writer schemas can differ compatibly." },
+      { q: "Where does Avro store the schema in a data file?", opts: ["In a separate registry server", "In the file header as JSON", "In the application code only", "In HDFS NameNode metadata"], ans: 1, explain: "Avro stores the schema in the file header as JSON — making every Avro file fully self-describing. No external registry needed." }
+    ]
+  },
+  {
+    num: 15, unit: "Unit III: Hadoop I/O", title: "File-Based Data Structures",
+    body: `
+      <p>Hadoop provides specialised binary file formats — <span class="hl">SequenceFile</span> and <span class="hl">MapFile</span> — to store many key-value pairs efficiently, solving the "many small files" problem while remaining splittable and compressible.</p>
+      <div class="h2">The problem these formats solve</div>
+      <p>Recall: HDFS performs poorly with millions of tiny files (each consumes NameNode RAM for metadata). Plain text compressed as a whole is not splittable. SequenceFile and MapFile solve both: <span class="hl">pack many small records into one large file</span>, while remaining internally splittable and supporting compression.</p>
+      <div class="h2">SequenceFile</div>
+      <div class="def-box">SequenceFile = Hadoop's flat binary file format for storing a sequence of (key, value) pairs. Both keys and values are arbitrary <span class="hl">Writable types</span>. Supports compression and remains splittable via <span class="hl">periodic sync markers</span>.</div>
+      <div class="h3">Internal structure</div>
+      <ul class="bullets">
+        <li><span class="hl">Header:</span> key/value class names, compression details, a random sync marker unique to this file</li>
+        <li><span class="hl">Records:</span> sequence of (key, value) pairs with their lengths</li>
+        <li><span class="hl">Sync markers:</span> special byte sequences inserted periodically — allow a reader to find a record boundary starting from any offset (this is what makes SequenceFile splittable even when compressed)</li>
+      </ul>
+      <div class="h3">3 compression modes for SequenceFile</div>
+      <div class="tbl-wrap"><table><thead><tr><th>Mode</th><th>What gets compressed</th><th>Trade-off</th></tr></thead><tbody>
+        <tr><td>Uncompressed</td><td>Nothing — plain key-value pairs</td><td>Largest size, simplest</td></tr>
+        <tr><td>Record-compressed</td><td>Each value individually</td><td>Moderate savings, simple random access</td></tr>
+        <tr><td>Block-compressed</td><td>Multiple records buffered together</td><td>Best ratio (more context) + still splittable at block sync markers ✓</td></tr>
+      </tbody></table></div>
+      <div class="code-block">// Writing a SequenceFile
+SequenceFile.Writer writer = SequenceFile.createWriter(
+    fs, conf, path, IntWritable.class, Text.class);
+writer.append(new IntWritable(1), new Text("first record"));
+writer.close();
+
+// Reading a SequenceFile
+SequenceFile.Reader reader = new SequenceFile.Reader(fs, path, conf);
+IntWritable key = new IntWritable();  Text value = new Text();
+while (reader.next(key, value)) System.out.println(key + "\t" + value);
+reader.close();</div>
+      <div class="h2">MapFile</div>
+      <div class="def-box">MapFile = a <span class="hl">sorted SequenceFile with an added sparse index</span>, enabling efficient <span class="hl">random-access lookups by key</span> in addition to sequential reads.</div>
+      <div class="h3">MapFile structure — 2 files inside one directory</div>
+      <div class="code-block">my.map/
+├── data   (SequenceFile: all key-value pairs, sorted by key)
+└── index  (SequenceFile: sparse index — every 128th key → byte offset)
+
+Lookup for key K:
+1. Binary search the (in-memory) index for nearest key ≤ K
+2. Seek to that byte offset in the data file
+3. Scan forward sequentially until K is found</div>
+      <div class="h2">SequenceFile vs MapFile</div>
+      <div class="tbl-wrap"><table><thead><tr><th>Aspect</th><th>SequenceFile</th><th>MapFile</th></tr></thead><tbody>
+        <tr><td>Key order required?</td><td>No — insertion order</td><td>Yes — must be sorted by key</td></tr>
+        <tr><td>Random access by key?</td><td>No — sequential scan only</td><td>Yes — via sparse index</td></tr>
+        <tr><td>Structure</td><td>Single file</td><td>Directory with 2 files (data + index)</td></tr>
+        <tr><td>Best for</td><td>Sequential MapReduce input/output</td><td>Key-lookup access patterns</td></tr>
+      </tbody></table></div>
+      <div class="note-box"><code>MapFile.fix()</code> utility can regenerate a MapFile's index from its data file — useful for recovery if the index becomes corrupted, or for converting a sorted SequenceFile into a proper MapFile.</div>
+      <div class="tip-box">Know SequenceFile's <span class="hl">3 compression modes</span> (uncompressed / record / block; block = best ratio + still splittable via sync markers). For MapFile: the <span class="hl">two-file structure</span> and the <span class="hl">lookup algorithm</span> (binary search index → seek → sequential scan). Always state: <span class="hl">MapFile data must be sorted by key; SequenceFile has no such requirement.</span></div>`,
+    quiz: [
+      { q: "What makes SequenceFile splittable even when compressed?", opts: ["The NameNode tracks split points", "Periodic sync markers inserted throughout the file allow readers to find record boundaries at any offset", "It uses Bzip2 compression", "Each block is a separate file"], ans: 1, explain: "SequenceFile inserts periodic sync markers — special byte sequences that let a reader resynchronize to a record boundary from any arbitrary file offset." },
+      { q: "How does MapFile enable efficient key lookups?", opts: ["It searches every record sequentially", "It stores a sparse index (every 128th key → offset), binary searches it, then scans forward", "It keeps all keys in NameNode memory", "It sorts at query time"], ans: 1, explain: "MapFile uses a sparse index (sample keys → byte offsets). To find key K: binary search index → seek to nearest offset → scan forward to K." }
+    ]
+  }
+];
+
+const units = {
+  "Unit I: Hadoop Basics": [1,2,3,4,5],
+  "Unit II: HDFS": [6,7,8,9],
+  "Unit III: Hadoop I/O": [10,11,12,13,14,15]
+};
+
+const done = new Set(JSON.parse(localStorage.getItem('hadoop_done') || '[]'));
+
+function buildNav() {
+  const nav = document.getElementById('nav-list');
+  nav.innerHTML = '';
+  for (const [unit, nums] of Object.entries(units)) {
+    const grp = document.createElement('div');
+    grp.className = 'unit-group';
+    const label = document.createElement('div');
+    label.className = 'unit-label';
+    label.textContent = unit;
+    grp.appendChild(label);
+    for (const n of nums) {
+      const t = topics.find(x => x.num === n);
+      const a = document.createElement('a');
+      a.className = 'nav-item';
+      a.href = `#topic-${n}`;
+      a.id = `nav-${n}`;
+      a.innerHTML = `<span class="nav-num">${String(n).padStart(2,'0')}</span>${t.title}${done.has(n) ? ' ✓' : ''}`;
+      a.onclick = () => { if(window.innerWidth <= 768) document.getElementById('sidebar').classList.remove('open'); };
+      grp.appendChild(a);
+    }
+    nav.appendChild(grp);
+  }
+  updateProgress();
+}
+
+function filterNav(q) {
+  document.querySelectorAll('.nav-item').forEach(el => {
+    el.style.display = q === '' || el.textContent.toLowerCase().includes(q.toLowerCase()) ? '' : 'none';
+  });
+  document.querySelectorAll('.unit-label').forEach(lbl => {
+    const grp = lbl.parentElement;
+    const visible = [...grp.querySelectorAll('.nav-item')].some(el => el.style.display !== 'none');
+    lbl.style.display = visible ? '' : 'none';
+  });
+}
+
+function updateProgress() {
+  const total = topics.length;
+  const count = done.size;
+  document.getElementById('prog-text').textContent = `${count} / ${total}`;
+  document.getElementById('prog-fill').style.width = `${(count/total)*100}%`;
+}
+
+function saveDone() {
+  localStorage.setItem('hadoop_done', JSON.stringify([...done]));
+  updateProgress();
+  buildNav();
+}
+
+function buildContent() {
+  const content = document.getElementById('content');
+  content.innerHTML = '';
+  for (const t of topics) {
+    const sec = document.createElement('section');
+    sec.className = 'topic';
+    sec.id = `topic-${t.num}`;
+
+    let quizHtml = '';
+    if (t.quiz && t.quiz.length) {
+      const cards = t.quiz.map((q, qi) => {
+        const opts = q.opts.map((o, oi) => `<button class="quiz-opt" onclick="answerQuiz(this,${t.num},${qi},${oi})">${o}</button>`).join('');
+        return `<div class="quiz-card" id="qcard-${t.num}-${qi}">
+          <div class="quiz-q">${q.q}</div>
+          <div class="quiz-options">${opts}</div>
+          <div class="quiz-explain" id="qexp-${t.num}-${qi}">${q.explain}</div>
+        </div>`;
+      }).join('');
+      quizHtml = `
+        <button class="quiz-toggle" onclick="toggleQuiz(${t.num})"><span>🎯</span> Practice Questions</button>
+        <div class="quiz-section" id="quiz-${t.num}">${cards}</div>`;
+    }
+
+    const isDone = done.has(t.num);
+    sec.innerHTML = `
+      <div class="topic-header">
+        <div class="topic-num-badge">${String(t.num).padStart(2,'0')}</div>
+        <div class="topic-header-text">
+          <div class="topic-unit">${t.unit}</div>
+          <div class="topic-title">${t.title}</div>
+        </div>
+      </div>
+      ${t.body}
+      ${quizHtml}
+      <button class="mark-done ${isDone ? 'done' : ''}" onclick="toggleDone(${t.num}, this)">
+        <span>${isDone ? '✓' : '○'}</span> ${isDone ? 'Marked as done' : 'Mark as done'}
+      </button>`;
+    content.appendChild(sec);
+  }
+}
+
+function toggleQuiz(num) {
+  const section = document.getElementById(`quiz-${num}`);
+  section.classList.toggle('open');
+  const btn = section.previousElementSibling;
+  btn.innerHTML = section.classList.contains('open') ? '<span>✕</span> Hide Questions' : '<span>🎯</span> Practice Questions';
+}
+
+function answerQuiz(btn, topic, qi, selected) {
+  const card = document.getElementById(`qcard-${topic}-${qi}`);
+  if (card.dataset.answered) return;
+  card.dataset.answered = '1';
+  const q = topics.find(t => t.num === topic).quiz[qi];
+  card.querySelectorAll('.quiz-opt').forEach((o, i) => {
+    o.disabled = true;
+    if (i === q.ans) o.classList.add('correct');
+    else if (i === selected) o.classList.add('wrong');
+  });
+  document.getElementById(`qexp-${topic}-${qi}`).classList.add('show');
+}
+
+function toggleDone(num, btn) {
+  if (done.has(num)) {
+    done.delete(num);
+    btn.className = 'mark-done';
+    btn.innerHTML = '<span>○</span> Mark as done';
+  } else {
+    done.add(num);
+    btn.className = 'mark-done done';
+    btn.innerHTML = '<span>✓</span> Marked as done';
+  }
+  saveDone();
+}
+
+const observer = new IntersectionObserver((entries) => {
+  entries.forEach(e => {
+    if (e.isIntersecting) {
+      const num = e.target.id.replace('topic-', '');
+      document.querySelectorAll('.nav-item').forEach(el => el.classList.remove('active'));
+      const navEl = document.getElementById(`nav-${num}`);
+      if (navEl) { navEl.classList.add('active'); navEl.scrollIntoView({ block: 'nearest' }); }
+    }
+  });
+}, { rootMargin: '-20% 0px -70% 0px' });
+
+window.addEventListener('scroll', () => {
+  document.getElementById('top-btn').classList.toggle('visible', window.scrollY > 400);
+});
+
+function toggleSidebar() { document.getElementById('sidebar').classList.toggle('open'); }
+
+buildContent();
+buildNav();
+document.querySelectorAll('.topic').forEach(el => observer.observe(el));
+</script>
+</body>
+</html>

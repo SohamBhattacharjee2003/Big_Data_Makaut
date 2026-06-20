@@ -1,0 +1,993 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MapReduce Internals — MAKAUT Quick Revision Notes</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;600&family=Lora:ital,wght@0,400;0,600;1,400&display=swap');
+
+  :root {
+    --bg: #0b0f1a;
+    --surface: #111827;
+    --surface2: #1a2235;
+    --border: #1e2d45;
+    --accent: #3b82f6;
+    --accent2: #06b6d4;
+    --accent3: #8b5cf6;
+    --gold: #f59e0b;
+    --green: #10b981;
+    --red: #ef4444;
+    --text: #e2e8f0;
+    --text-muted: #94a3b8;
+    --text-dim: #64748b;
+    --highlight: rgba(59,130,246,0.12);
+    --tip-bg: rgba(245,158,11,0.08);
+    --tip-border: #f59e0b;
+    --def-bg: rgba(6,182,212,0.08);
+    --def-border: #06b6d4;
+    --note-bg: rgba(139,92,246,0.08);
+    --note-border: #8b5cf6;
+    --warn-bg: rgba(239,68,68,0.08);
+    --warn-border: #ef4444;
+  }
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  html { scroll-behavior: smooth; }
+
+  body {
+    font-family: 'Space Grotesk', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.7;
+    font-size: 15px;
+  }
+
+  /* ── SIDEBAR ── */
+  #sidebar {
+    position: fixed; top: 0; left: 0;
+    width: 280px; height: 100vh;
+    background: var(--surface);
+    border-right: 1px solid var(--border);
+    overflow-y: auto;
+    z-index: 100;
+    transition: transform 0.3s ease;
+    display: flex; flex-direction: column;
+  }
+  #sidebar::-webkit-scrollbar { width: 4px; }
+  #sidebar::-webkit-scrollbar-thumb { background: var(--border); border-radius: 4px; }
+
+  .sidebar-header {
+    padding: 20px 20px 16px;
+    border-bottom: 1px solid var(--border);
+    position: sticky; top: 0;
+    background: var(--surface); z-index: 10;
+  }
+  .sidebar-logo {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px; font-weight: 600;
+    color: var(--accent3); letter-spacing: 0.15em;
+    text-transform: uppercase; margin-bottom: 8px;
+  }
+  .sidebar-title { font-size: 14px; font-weight: 600; color: var(--text); line-height: 1.3; }
+
+  .sidebar-search {
+    padding: 12px 16px;
+    border-bottom: 1px solid var(--border);
+    position: sticky; top: 80px;
+    background: var(--surface); z-index: 9;
+  }
+  .sidebar-search input {
+    width: 100%; padding: 7px 12px;
+    background: var(--bg); border: 1px solid var(--border);
+    border-radius: 6px; color: var(--text);
+    font-family: 'Space Grotesk', sans-serif; font-size: 13px; outline: none;
+    transition: border-color 0.2s;
+  }
+  .sidebar-search input:focus { border-color: var(--accent3); }
+  .sidebar-search input::placeholder { color: var(--text-dim); }
+
+  .unit-group { padding: 8px 0; }
+  .unit-label {
+    padding: 6px 16px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10px; font-weight: 600;
+    color: var(--text-dim); letter-spacing: 0.12em; text-transform: uppercase;
+  }
+  .nav-item {
+    display: flex; align-items: center; gap: 10px;
+    padding: 8px 16px; cursor: pointer;
+    color: var(--text-muted); font-size: 13px;
+    transition: all 0.15s; border-left: 2px solid transparent;
+    text-decoration: none;
+  }
+  .nav-item:hover { background: var(--highlight); color: var(--text); }
+  .nav-item.active { color: var(--accent3); border-left-color: var(--accent3); background: var(--highlight); }
+  .nav-num {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10px; font-weight: 600;
+    background: var(--surface2); padding: 2px 6px;
+    border-radius: 4px; color: var(--text-dim);
+    min-width: 28px; text-align: center; flex-shrink: 0;
+  }
+  .nav-item.active .nav-num { background: var(--accent3); color: #fff; }
+
+  .progress-bar { padding: 12px 16px; border-top: 1px solid var(--border); margin-top: auto; }
+  .progress-label { font-size: 11px; color: var(--text-dim); margin-bottom: 6px; display: flex; justify-content: space-between; }
+  .progress-track { height: 4px; background: var(--border); border-radius: 2px; overflow: hidden; }
+  .progress-fill { height: 100%; background: linear-gradient(90deg, var(--accent3), var(--accent)); border-radius: 2px; transition: width 0.4s ease; width: 0%; }
+
+  /* ── MAIN ── */
+  #main { margin-left: 280px; min-height: 100vh; }
+
+  /* ── HERO ── */
+  .hero {
+    background: linear-gradient(135deg, #0b0f1a 0%, #16102d 50%, #0b0f1a 100%);
+    border-bottom: 1px solid var(--border);
+    padding: 60px 60px 50px;
+    position: relative; overflow: hidden;
+  }
+  .hero::before {
+    content: '';
+    position: absolute; inset: 0;
+    background: radial-gradient(ellipse 60% 60% at 70% 50%, rgba(139,92,246,0.07) 0%, transparent 70%);
+    pointer-events: none;
+  }
+  .hero-eyebrow {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px; font-weight: 600;
+    color: var(--accent3); letter-spacing: 0.2em;
+    text-transform: uppercase; margin-bottom: 16px;
+  }
+  .hero-title { font-family: 'Lora', serif; font-size: 42px; font-weight: 600; color: #fff; line-height: 1.15; margin-bottom: 8px; }
+  .hero-title span { color: var(--accent3); }
+  .hero-sub { font-size: 16px; color: var(--text-muted); margin-bottom: 32px; }
+  .hero-stats { display: flex; gap: 32px; flex-wrap: wrap; }
+  .stat { text-align: center; }
+  .stat-num { font-family: 'JetBrains Mono', monospace; font-size: 28px; font-weight: 600; color: var(--accent3); display: block; }
+  .stat-label { font-size: 12px; color: var(--text-dim); }
+
+  /* ── CONTENT ── */
+  #content { padding: 0 60px 80px; max-width: 1000px; }
+
+  /* ── TOPIC BLOCK ── */
+  .topic { margin-top: 56px; scroll-margin-top: 24px; }
+  .topic-header {
+    display: flex; align-items: flex-start; gap: 20px;
+    margin-bottom: 28px; padding-bottom: 20px;
+    border-bottom: 1px solid var(--border);
+  }
+  .topic-num-badge {
+    flex-shrink: 0; width: 52px; height: 52px; border-radius: 12px;
+    background: linear-gradient(135deg, var(--accent3), var(--accent));
+    display: flex; align-items: center; justify-content: center;
+    font-family: 'JetBrains Mono', monospace; font-size: 18px; font-weight: 700; color: #fff;
+  }
+  .topic-unit { font-family: 'JetBrains Mono', monospace; font-size: 10px; font-weight: 600; color: var(--accent3); letter-spacing: 0.15em; text-transform: uppercase; margin-bottom: 4px; }
+  .topic-title { font-family: 'Lora', serif; font-size: 24px; font-weight: 600; color: #fff; line-height: 1.3; }
+
+  /* ── HEADINGS ── */
+  .h2 {
+    font-size: 16px; font-weight: 600;
+    color: var(--accent3); margin: 24px 0 10px;
+    display: flex; align-items: center; gap: 8px;
+  }
+  .h2::before { content: ''; display: block; width: 3px; height: 16px; background: var(--accent3); border-radius: 2px; }
+  .h3 { font-size: 14px; font-weight: 600; color: var(--green); margin: 18px 0 8px; font-style: italic; }
+
+  /* ── BOXES ── */
+  .def-box, .tip-box, .note-box, .warn-box {
+    border-radius: 8px; padding: 14px 18px;
+    margin: 16px 0; border-left: 3px solid;
+    font-size: 14px; line-height: 1.7;
+  }
+  .def-box { background: var(--def-bg); border-color: var(--def-border); }
+  .def-box::before { content: '◆ DEFINITION'; display: block; font-family: 'JetBrains Mono', monospace; font-size: 10px; font-weight: 600; color: var(--accent2); letter-spacing: 0.15em; margin-bottom: 6px; }
+  .tip-box { background: var(--tip-bg); border-color: var(--tip-border); }
+  .tip-box::before { content: '★ EXAM TIP'; display: block; font-family: 'JetBrains Mono', monospace; font-size: 10px; font-weight: 600; color: var(--gold); letter-spacing: 0.15em; margin-bottom: 6px; }
+  .note-box { background: var(--note-bg); border-color: var(--note-border); }
+  .note-box::before { content: '● KEY INSIGHT'; display: block; font-family: 'JetBrains Mono', monospace; font-size: 10px; font-weight: 600; color: var(--accent3); letter-spacing: 0.15em; margin-bottom: 6px; }
+  .warn-box { background: var(--warn-bg); border-color: var(--warn-border); }
+  .warn-box::before { content: '⚠ COMMON MISTAKE'; display: block; font-family: 'JetBrains Mono', monospace; font-size: 10px; font-weight: 600; color: var(--red); letter-spacing: 0.15em; margin-bottom: 6px; }
+
+  /* ── HIGHLIGHT ── */
+  .hl { color: #fff; font-weight: 600; background: rgba(139,92,246,0.18); padding: 1px 4px; border-radius: 3px; }
+
+  /* ── PARA ── */
+  p { margin: 10px 0; color: var(--text); font-size: 14px; line-height: 1.75; }
+
+  /* ── BULLETS / NUMBERED ── */
+  .bullets, .numbered { margin: 10px 0 10px 4px; padding-left: 0; list-style: none; }
+  .bullets li, .numbered li { padding: 5px 0 5px 24px; position: relative; font-size: 14px; color: var(--text); line-height: 1.7; }
+  .bullets li::before { content: '▸'; position: absolute; left: 0; color: var(--accent3); font-size: 12px; top: 7px; }
+  .numbered { counter-reset: li; }
+  .numbered li::before {
+    counter-increment: li; content: counter(li);
+    position: absolute; left: 0;
+    font-family: 'JetBrains Mono', monospace; font-size: 11px; font-weight: 700;
+    color: var(--accent3); background: rgba(139,92,246,0.14);
+    width: 18px; height: 18px; border-radius: 4px;
+    display: flex; align-items: center; justify-content: center; top: 7px;
+  }
+
+  /* ── ENTITY CARDS ── */
+  .entity-grid {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    gap: 10px; margin: 14px 0;
+  }
+  .entity-card {
+    background: var(--surface2); border: 1px solid var(--border);
+    border-radius: 8px; padding: 12px 14px;
+  }
+  .entity-card-title { font-weight: 600; font-size: 13px; color: var(--accent3); margin-bottom: 5px; }
+  .entity-card p { margin: 0; font-size: 12.5px; color: var(--text-muted); }
+
+  /* ── CODE ── */
+  .code-block {
+    background: var(--surface2); border: 1px solid var(--border);
+    border-radius: 8px; padding: 14px 16px; margin: 14px 0;
+    font-family: 'JetBrains Mono', monospace; font-size: 12px;
+    color: var(--accent2); white-space: pre; overflow-x: auto; line-height: 1.6;
+  }
+  code {
+    font-family: 'JetBrains Mono', monospace; font-size: 12px;
+    background: var(--surface2); padding: 2px 6px;
+    border-radius: 4px; color: var(--accent2);
+  }
+
+  /* ── TABLE ── */
+  .tbl-wrap { overflow-x: auto; margin: 14px 0; border-radius: 8px; border: 1px solid var(--border); }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  thead tr { background: var(--surface2); }
+  thead th {
+    padding: 10px 14px; text-align: left;
+    font-family: 'JetBrains Mono', monospace; font-size: 11px; font-weight: 600;
+    color: var(--accent3); letter-spacing: 0.08em; text-transform: uppercase;
+    white-space: nowrap; border-bottom: 1px solid var(--border);
+  }
+  tbody tr { border-bottom: 1px solid var(--border); transition: background 0.15s; }
+  tbody tr:last-child { border-bottom: none; }
+  tbody tr:hover { background: var(--highlight); }
+  tbody td { padding: 9px 14px; color: var(--text); vertical-align: top; line-height: 1.6; }
+  tbody td:first-child { font-weight: 600; color: #fff; }
+
+  /* ── QUIZ ── */
+  .quiz-toggle {
+    margin-top: 24px; display: inline-flex; align-items: center; gap: 8px;
+    padding: 9px 18px; background: transparent; border: 1px solid var(--accent3);
+    color: var(--accent3); border-radius: 6px; font-family: 'Space Grotesk', sans-serif;
+    font-size: 13px; font-weight: 600; cursor: pointer; transition: all 0.2s;
+  }
+  .quiz-toggle:hover { background: rgba(139,92,246,0.1); }
+  .quiz-section { display: none; margin-top: 16px; }
+  .quiz-section.open { display: block; }
+  .quiz-card { background: var(--surface2); border: 1px solid var(--border); border-radius: 8px; padding: 16px 18px; margin-bottom: 12px; }
+  .quiz-q { font-size: 14px; font-weight: 600; margin-bottom: 12px; color: #fff; }
+  .quiz-options { display: flex; flex-direction: column; gap: 8px; }
+  .quiz-opt {
+    padding: 9px 14px; border-radius: 6px;
+    background: var(--bg); border: 1px solid var(--border);
+    color: var(--text-muted); font-size: 13px; cursor: pointer; transition: all 0.15s; text-align: left;
+  }
+  .quiz-opt:hover { border-color: var(--accent3); color: var(--text); }
+  .quiz-opt.correct { background: rgba(16,185,129,0.1); border-color: var(--green); color: var(--green); }
+  .quiz-opt.wrong { background: rgba(239,68,68,0.1); border-color: var(--red); color: var(--red); }
+  .quiz-explain { margin-top: 10px; padding: 10px 14px; background: var(--highlight); border-radius: 6px; font-size: 13px; color: var(--text-muted); display: none; }
+  .quiz-explain.show { display: block; }
+
+  /* ── MARK DONE ── */
+  .mark-done {
+    display: inline-flex; align-items: center; gap: 6px;
+    margin-top: 20px; padding: 8px 16px;
+    background: transparent; border: 1px solid var(--border);
+    color: var(--text-dim); border-radius: 6px;
+    font-family: 'Space Grotesk', sans-serif; font-size: 12px; cursor: pointer; transition: all 0.2s;
+  }
+  .mark-done:hover { border-color: var(--green); color: var(--green); }
+  .mark-done.done { background: rgba(16,185,129,0.1); border-color: var(--green); color: var(--green); }
+
+  /* ── MOBILE ── */
+  #menu-btn {
+    display: none; position: fixed; top: 16px; right: 16px;
+    z-index: 200; width: 40px; height: 40px;
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 8px; cursor: pointer; font-size: 18px;
+    align-items: center; justify-content: center; color: var(--text);
+  }
+  #top-btn {
+    position: fixed; bottom: 28px; right: 28px;
+    width: 40px; height: 40px; background: var(--accent3);
+    border: none; border-radius: 8px; color: #fff;
+    font-size: 18px; cursor: pointer;
+    opacity: 0; pointer-events: none; transition: opacity 0.3s;
+    display: flex; align-items: center; justify-content: center;
+  }
+  #top-btn.visible { opacity: 1; pointer-events: all; }
+
+  @media (max-width: 768px) {
+    #sidebar { transform: translateX(-100%); }
+    #sidebar.open { transform: none; }
+    #main { margin-left: 0; }
+    .hero, #content { padding-left: 20px; padding-right: 20px; }
+    #menu-btn { display: flex; }
+    .hero-title { font-size: 28px; }
+    .hero-stats { gap: 20px; }
+  }
+</style>
+</head>
+<body>
+
+<nav id="sidebar">
+  <div class="sidebar-header">
+    <div class="sidebar-logo">MAPREDUCE · MAKAUT</div>
+    <div class="sidebar-title">Quick Revision Notes</div>
+  </div>
+  <div class="sidebar-search">
+    <input type="text" id="search-box" placeholder="Search topics…" oninput="filterNav(this.value)">
+  </div>
+  <div id="nav-list"></div>
+  <div class="progress-bar">
+    <div class="progress-label"><span>Progress</span><span id="prog-text">0 / 13</span></div>
+    <div class="progress-track"><div class="progress-fill" id="prog-fill"></div></div>
+  </div>
+</nav>
+
+<button id="menu-btn" onclick="toggleSidebar()">☰</button>
+
+<div id="main">
+  <div class="hero">
+    <div class="hero-eyebrow">MAKAUT · Big Data Analytics · MapReduce Module</div>
+    <h1 class="hero-title"><span>MapReduce</span> Internals</h1>
+    <p class="hero-sub">Concise · Easy Language · Exam-Ready · All 13 Topics</p>
+    <div class="hero-stats">
+      <div class="stat"><span class="stat-num">13</span><span class="stat-label">Topics</span></div>
+      <div class="stat"><span class="stat-num">4</span><span class="stat-label">Units</span></div>
+      <div class="stat"><span class="stat-num">2</span><span class="stat-label">Execution Engines</span></div>
+      <div class="stat"><span class="stat-num">3</span><span class="stat-label">Schedulers</span></div>
+    </div>
+  </div>
+  <div id="content"></div>
+</div>
+
+<button id="top-btn" onclick="scrollTo({top:0,behavior:'smooth'})">↑</button>
+
+<script>
+const topics = [
+  // ── UNIT I: BUILD & TEST ─────────────────────────────────────
+  {
+    num: 1, unit: "Unit I: Build & Test", title: "MapReduce Workflows",
+    body: `
+      <p>Real problems rarely fit into one Map and one Reduce. A workflow <span class="hl">chains multiple simple jobs together</span> instead of cramming everything into one messy job.</p>
+      <div class="h2">Example: "top product per region, ranked by revenue"</div>
+      <ol class="numbered">
+        <li><span class="hl">Job 1 — Clean:</span> parse raw logs into (region, product, amount), drop invalid rows</li>
+        <li><span class="hl">Job 2 — Aggregate:</span> sum sales per (region, product)</li>
+        <li><span class="hl">Job 3 — Rank:</span> find top product per region, rank regions by total sales</li>
+      </ol>
+      <div class="h2">3 ways to chain jobs</div>
+      <div class="h3">1. Sequential chaining</div>
+      <p>Just run jobs one after another, checking success before the next starts.</p>
+      <div class="code-block">boolean ok1 = job1.waitForCompletion(true);
+if (ok1) {
+  boolean ok2 = job2.waitForCompletion(true);
+  if (ok2) job3.waitForCompletion(true);
+}</div>
+      <div class="h3">2. JobControl — dependency DAG</div>
+      <p><code>JobControl</code> lets you declare jobs + dependencies; independent jobs run <span class="hl">in parallel automatically.</span></p>
+      <div class="code-block">cJob2.addDependingJob(cJob1);
+JobControl jc = new JobControl("workflow");
+jc.addJob(cJob1); jc.addJob(cJob2);
+new Thread(jc).start();</div>
+      <div class="h3">3. Higher-level tools</div>
+      <div class="tbl-wrap"><table><thead><tr><th>Tool</th><th>Approach</th></tr></thead><tbody>
+        <tr><td>Apache Oozie</td><td>XML workflow scheduler — supports fork/join, time-based scheduling</td></tr>
+        <tr><td>Apache Pig</td><td>One Pig Latin script auto-compiles into a multi-job workflow</td></tr>
+        <tr><td>Apache Hive</td><td>One complex SQL query may compile into multiple chained jobs</td></tr>
+      </tbody></table></div>
+      <div class="h2">Why workflows are better</div>
+      <ul class="bullets">
+        <li><span class="hl">Modularity:</span> each job is simple, easy to test</li>
+        <li><span class="hl">Reusability:</span> one cleaning job can feed several analyses</li>
+        <li><span class="hl">Failure isolation:</span> if job 3 fails, jobs 1-2's output is preserved (no recompute)</li>
+      </ul>
+      <div class="tip-box">Know the difference: <span class="hl">sequential chaining</span> (call waitForCompletion in order) vs <span class="hl">JobControl</span> (dependency DAG, auto-parallelism). Name <span class="hl">Oozie</span> as the dedicated Hadoop workflow scheduler.</div>`,
+    quiz: [
+      { q: "What is the key advantage of JobControl over sequential chaining?", opts: ["It's simpler to code", "Independent jobs can run in parallel automatically", "It doesn't need HDFS", "It's faster for single jobs"], ans: 1, explain: "JobControl builds a dependency DAG — jobs without dependencies on each other can run in parallel automatically, unlike sequential chaining." },
+      { q: "Which tool is the dedicated XML-based workflow scheduler for Hadoop?", opts: ["Apache Pig", "Apache Hive", "Apache Oozie", "Apache Spark"], ans: 2, explain: "Apache Oozie is the dedicated Hadoop workflow scheduler, supporting decision/fork/join control flow and time-based coordinators." }
+    ]
+  },
+  {
+    num: 2, unit: "Unit I: Build & Test", title: "Unit Tests with MRUnit",
+    body: `
+      <div class="def-box">MRUnit = a Java testing library (built on JUnit) for testing Mapper/Reducer logic <span class="hl">in isolation</span> — no cluster, no local job runner, just pure logic testing.</div>
+      <div class="h2">Why MRUnit is needed</div>
+      <ul class="bullets">
+        <li>Running a full job for every code change is <span class="hl">slow</span> to compile, package, and submit</li>
+        <li>Bugs should be caught with <span class="hl">fast feedback</span>, like any unit test</li>
+        <li>Isolates pure logic from real execution complexity (no shuffle, no distributed I/O)</li>
+      </ul>
+      <div class="h2">3 driver classes to know</div>
+      <div class="tbl-wrap"><table><thead><tr><th>Driver</th><th>Purpose</th></tr></thead><tbody>
+        <tr><td><code>MapDriver</code></td><td>Tests a Mapper alone — feed input key/value, assert output pairs</td></tr>
+        <tr><td><code>ReduceDriver</code></td><td>Tests a Reducer alone — feed a key + list of values, assert output</td></tr>
+        <tr><td><code>MapReduceDriver</code></td><td>Tests Mapper + Reducer together, simulating shuffle/sort internally</td></tr>
+      </tbody></table></div>
+      <div class="h2">Example — testing a Mapper</div>
+      <div class="code-block">new MapDriver&lt;LongWritable, Text, Text, IntWritable&gt;()
+  .withMapper(new MaxTemperatureMapper())
+  .withInput(new LongWritable(0), value)
+  .withOutput(new Text("1950"), new IntWritable(0))
+  .runTest();</div>
+      <div class="h2">Example — testing a Reducer</div>
+      <div class="code-block">new ReduceDriver&lt;Text, IntWritable, Text, IntWritable&gt;()
+  .withReducer(new MaxTemperatureReducer())
+  .withInput(new Text("1950"), Arrays.asList(new IntWritable(10), new IntWritable(5)))
+  .withOutput(new Text("1950"), new IntWritable(10))
+  .runTest();</div>
+      <div class="note-box">A key tested pattern: <span class="hl">"ignoresMissingTemperatureRecord"</span> — testing that NO output is produced for invalid input (use <code>.withInput(...)</code> with no matching <code>.withOutput(...)</code>).</div>
+      <div class="h2">Benefits</div>
+      <ul class="bullets">
+        <li><span class="hl">Fast:</span> runs in seconds, no cluster startup</li>
+        <li><span class="hl">Easy edge cases:</span> malformed input, missing fields, boundary values</li>
+        <li><span class="hl">CI/CD friendly:</span> fits standard Java build pipelines</li>
+      </ul>
+      <div class="tip-box">Know all <span class="hl">3 driver classes</span> and the <code>withInput/withOutput/runTest</code> syntax exactly — examiners often ask you to write a test for a given Mapper/Reducer. The "no output for invalid input" pattern is commonly tested.</div>`,
+    quiz: [
+      { q: "Which MRUnit driver tests Mapper and Reducer together?", opts: ["MapDriver", "ReduceDriver", "MapReduceDriver", "JobDriver"], ans: 2, explain: "MapReduceDriver tests Mapper and Reducer as a pipeline, simulating the shuffle/sort internally." },
+      { q: "How do you test that a Mapper produces NO output for invalid input in MRUnit?", opts: ["Call withOutput(null, null)", "Use withInput() with no matching withOutput() call before runTest()", "It's not possible to test this", "Use a special NoOutputDriver"], ans: 1, explain: "To assert no output, you call withInput() but don't call withOutput() — then runTest() verifies zero output records were produced." }
+    ]
+  },
+  {
+    num: 3, unit: "Unit I: Build & Test", title: "Test Data & Local Tests",
+    body: `
+      <p>Beyond isolated MRUnit tests, you need to validate a <span class="hl">complete job end-to-end</span> before hitting a real cluster — using good test data and Hadoop's local execution mode.</p>
+      <div class="h2">Designing good test data</div>
+      <p>A good test dataset includes: typical valid records, <span class="hl">boundary cases</span> (empty fields, min/max values), <span class="hl">malformed records</span> (check the job doesn't crash), and an example of every distinct category the logic must distinguish.</p>
+      <div class="code-block">src/test/resources/
+  sample.txt          ← small representative input
+  expected-output.txt ← exact output the job should produce</div>
+      <div class="h2">Local (standalone) mode</div>
+      <div class="def-box">Hadoop runs entirely inside <span class="hl">one JVM</span>, using the local filesystem instead of HDFS, running Map and Reduce tasks <span class="hl">sequentially</span> in the same process — set via framework name <code>"local"</code>.</div>
+      <div class="code-block">conf.set("mapreduce.framework.name", "local");
+conf.set("fs.defaultFS", "file:///");
+Job job = Job.getInstance(conf);
+// run normally...</div>
+      <div class="h2">Pseudo-distributed mode — the next tier</h2></div>
+      <p>All Hadoop daemons (NameNode, DataNode, ResourceManager, NodeManager) run on <span class="hl">one machine but as separate processes</span> over real sockets — closer to real cluster behaviour, catching issues that only show up with genuine inter-process communication.</p>
+      <div class="h2">The 4 testing tiers — know this progression</div>
+      <div class="tbl-wrap"><table><thead><tr><th>Tier</th><th>Catches</th><th>Speed</th></tr></thead><tbody>
+        <tr><td>MRUnit unit tests</td><td>Logic bugs in Mapper/Reducer methods</td><td>Fastest (seconds)</td></tr>
+        <tr><td>Local mode job run</td><td>Job config errors, end-to-end correctness</td><td>Fast (seconds-minutes)</td></tr>
+        <tr><td>Pseudo-distributed mode</td><td>Distributed communication / serialization issues</td><td>Slower (minutes)</td></tr>
+        <tr><td>Real cluster (staging)</td><td>Scale, real hardware/network behaviour</td><td>Slowest</td></tr>
+      </tbody></table></div>
+      <div class="tip-box">Know the progression: <span class="hl">MRUnit → local mode → pseudo-distributed → full cluster.</span> Local mode is set via <code>mapreduce.framework.name = local</code>. "Why test locally first?" → faster iteration, easier debugging, catches most bugs before an expensive cluster submission.</div>`,
+    quiz: [
+      { q: "What is the difference between local mode and pseudo-distributed mode?", opts: ["No difference", "Local mode = one JVM sequential; pseudo-distributed = separate processes on one machine over real sockets", "Pseudo-distributed needs multiple machines", "Local mode uses HDFS"], ans: 1, explain: "Local mode runs everything in one JVM sequentially. Pseudo-distributed runs all Hadoop daemons as separate processes on one machine, communicating over real sockets — closer to real cluster behavior." },
+      { q: "How do you configure Hadoop to run in local mode?", opts: ["Set replication factor to 1", "Set mapreduce.framework.name to 'local'", "Disable YARN", "Use MRUnit"], ans: 1, explain: "Setting mapreduce.framework.name = 'local' (with fs.defaultFS = file:///) runs Hadoop in local standalone mode." }
+    ]
+  },
+
+  // ── UNIT II: RUNNING A JOB ───────────────────────────────────
+  {
+    num: 4, unit: "Unit II: Running a Job", title: "Anatomy of a MapReduce Job Run",
+    body: `
+      <p>The complete step-by-step lifecycle of a MapReduce job in <span class="hl">YARN</span> — from <code>submit()</code> to final result. This is the baseline topic; Classic MapReduce and YARN (next topics) build on this.</p>
+      <div class="h2">4 entities involved</div>
+      <div class="entity-grid">
+        <div class="entity-card"><div class="entity-card-title">Client</div><p>Submits the job via submit() or waitForCompletion()</p></div>
+        <div class="entity-card"><div class="entity-card-title">ResourceManager</div><p>Coordinates compute resource allocation across the whole cluster</p></div>
+        <div class="entity-card"><div class="entity-card-title">NodeManagers</div><p>Launch and monitor containers/tasks on each machine</p></div>
+        <div class="entity-card"><div class="entity-card-title">HDFS</div><p>Shares job files — JAR, config, input splits — between entities</p></div>
+      </div>
+      <div class="h2">10-step job run (YARN-based)</div>
+      <ol class="numbered">
+        <li><span class="hl">Job submission:</span> client calls submit(), asks ResourceManager for a new application ID</li>
+        <li><span class="hl">Check output spec:</span> client verifies output directory doesn't already exist</li>
+        <li><span class="hl">Compute input splits:</span> client computes splits, determining number of Map tasks</li>
+        <li><span class="hl">Copy job resources:</span> client copies JAR, config, split info into HDFS (in a dir named by application ID)</li>
+        <li><span class="hl">Submit application:</span> client calls submitApplication() on the ResourceManager</li>
+        <li><span class="hl">Job initialization:</span> ResourceManager's scheduler allocates a container, launches <span class="hl">MRAppMaster</span> (per-job application master) inside it</li>
+        <li><span class="hl">Task assignment:</span> MRAppMaster reads splits, creates one Map task per split + configured Reduce tasks, requests containers (data-local preferred for Map)</li>
+        <li><span class="hl">Task execution:</span> NodeManagers launch containers, each runs a <span class="hl">YarnChild JVM</span> executing the task, fetching JAR/config from HDFS</li>
+        <li><span class="hl">Progress and status:</span> tasks report progress to MRAppMaster; client polls MRAppMaster (every 1 second by default)</li>
+        <li><span class="hl">Job completion:</span> once the last task finishes, MRAppMaster marks the job successful; client's call returns</li>
+      </ol>
+      <div class="code-block">Client → ResourceManager: submit job, get app ID
+ResourceManager → launches MRAppMaster (per-job master)
+MRAppMaster → requests & gets containers for Map/Reduce tasks
+NodeManagers → run tasks, report progress back to MRAppMaster</div>
+      <div class="tip-box">Almost guaranteed 8-10 mark question: "describe the anatomy of a MapReduce job run." Memorise the <span class="hl">10 steps</span> and <span class="hl">4 entities</span> (Client, ResourceManager, MRAppMaster, NodeManager/containers). Draw the diagram. Use this as the baseline for contrasting Classic MapReduce vs YARN.</div>`,
+    quiz: [
+      { q: "What is the role of the MRAppMaster?", opts: ["Manages the whole cluster's resources", "The per-job application master that requests containers and tracks task progress", "Stores HDFS metadata", "Runs only on the client machine"], ans: 1, explain: "MRAppMaster is the per-job (not per-cluster) application master — it requests containers from ResourceManager, assigns tasks, and tracks progress." },
+      { q: "What does the client check before submitting input splits to HDFS?", opts: ["Disk space", "That the output directory doesn't already exist", "Network bandwidth", "Java version"], ans: 1, explain: "The client checks the output spec — verifying the output directory doesn't already exist — to prevent accidentally overwriting existing data." }
+    ]
+  },
+  {
+    num: 5, unit: "Unit II: Running a Job", title: "Classic MapReduce (MapReduce 1)",
+    body: `
+      <div class="def-box">Classic MapReduce = the <span class="hl">original</span> Hadoop architecture: one <span class="hl">JobTracker</span> (master) per cluster + one <span class="hl">TaskTracker</span> (worker) per node. JobTracker does BOTH resource management AND job scheduling — combined in one process.</div>
+      <div class="h2">The two daemons</div>
+      <div class="entity-grid">
+        <div class="entity-card"><div class="entity-card-title">JobTracker</div><p>One per cluster. Coordinates ALL jobs, schedules tasks, monitors progress, re-runs failed tasks, manages slot availability — everything combined</p></div>
+        <div class="entity-card"><div class="entity-card-title">TaskTracker</div><p>One per worker node. Runs Map/Reduce tasks, sends heartbeats reporting available slots and progress</p></div>
+      </div>
+      <div class="h2">Classic job run — 5 steps</div>
+      <ol class="numbered">
+        <li>Client submits job to JobTracker, requests a job ID</li>
+        <li>JobTracker checks output spec, computes input splits, copies job resources into HDFS</li>
+        <li>JobTracker queues the job; scheduler initialises it, creating Map + Reduce tasks</li>
+        <li>TaskTrackers send heartbeats; JobTracker assigns tasks (data locality preferred for Map)</li>
+        <li>TaskTracker launches the task in a child JVM, reports progress back up the chain</li>
+      </ol>
+      <div class="h2">The fundamental limitation — fixed "slots"</div>
+      <div class="warn-box">Each TaskTracker is statically pre-configured with a <span class="hl">fixed number of Map slots and Reduce slots</span> (e.g. 4 Map, 2 Reduce). If the cluster runs mostly Map-heavy jobs, idle Reduce slots <span class="hl">cannot</span> be reused for extra Map tasks — wasted capacity, no flexible sharing, and only MapReduce could use the cluster at all.</div>
+      <div class="h2">Single point of failure & scalability ceiling</div>
+      <ul class="bullets">
+        <li>ONE JobTracker handles ALL scheduling AND resource management — bottleneck + single point of failure (Yahoo! hit a ceiling around <span class="hl">4,000 nodes / 40,000 tasks</span>)</li>
+        <li>If JobTracker fails, <span class="hl">every running job is lost</span> — no JobTracker high availability existed</li>
+      </ul>
+      <div class="h2">Classic MapReduce vs YARN — preview</div>
+      <div class="tbl-wrap"><table><thead><tr><th>Aspect</th><th>Classic MapReduce</th><th>YARN</th></tr></thead><tbody>
+        <tr><td>Master daemon</td><td>JobTracker (resource + scheduling combined)</td><td>ResourceManager + per-job ApplicationMaster</td></tr>
+        <tr><td>Resource model</td><td>Fixed Map/Reduce slots per node</td><td>Generic, flexible containers</td></tr>
+        <tr><td>Scalability</td><td>~4,000 nodes ceiling</td><td>Tens of thousands of nodes</td></tr>
+        <tr><td>Other frameworks</td><td>Only MapReduce</td><td>Any framework (Spark, Tez, etc.)</td></tr>
+      </tbody></table></div>
+      <div class="tip-box">Biggest exam point: JobTracker does BOTH resource management AND job scheduling — exactly the bottleneck YARN fixes by splitting into ResourceManager + per-job ApplicationMaster. Also remember the <span class="hl">fixed-slot limitation</span> as a specific, frequently tested weakness.</div>`,
+    quiz: [
+      { q: "What is the biggest architectural limitation of Classic MapReduce?", opts: ["Too many daemons", "JobTracker combines resource management AND job scheduling in one process — a bottleneck and single point of failure", "It cannot run on commodity hardware", "It doesn't support Java"], ans: 1, explain: "The JobTracker handling BOTH resource management and scheduling for the entire cluster is the core bottleneck that YARN was designed to fix." },
+      { q: "What happens to running jobs if the JobTracker fails in Classic MapReduce?", opts: ["They pause and resume automatically", "Only the affected task fails", "ALL running jobs are lost — no recovery mechanism existed", "TaskTracker takes over"], ans: 2, explain: "Classic MapReduce had no JobTracker high availability — if it failed, every running job in the cluster was lost." }
+    ]
+  },
+  {
+    num: 6, unit: "Unit II: Running a Job", title: "YARN (Yet Another Resource Negotiator)",
+    body: `
+      <div class="def-box">YARN = Hadoop's cluster <span class="hl">resource management layer</span>, separating resource management from job scheduling/monitoring (which Classic MapReduce's JobTracker combined). Lets multiple frameworks — MapReduce, Spark, Tez — <span class="hl">share one cluster.</span></div>
+      <div class="h2">3 core YARN daemons</div>
+      <div class="entity-grid">
+        <div class="entity-card"><div class="entity-card-title">ResourceManager</div><p>One per cluster. Has a Scheduler (allocates resources, no monitoring) + ApplicationsManager (accepts submissions, negotiates the first container for each AM)</p></div>
+        <div class="entity-card"><div class="entity-card-title">NodeManager</div><p>One per worker node. Launches and monitors containers on that node, reports to ResourceManager</p></div>
+        <div class="entity-card"><div class="entity-card-title">ApplicationMaster</div><p>One PER APPLICATION (not per cluster). Negotiates containers, runs/monitors the app's tasks. For MapReduce = MRAppMaster</p></div>
+      </div>
+      <div class="h2">The key architectural insight</h2></div>
+      <div class="note-box">The ResourceManager only knows about generic <span class="hl">containers</span> (CPU + memory bundle) — it has <span class="hl">NO idea</span> what application logic runs inside. App-specific logic lives entirely in the per-app ApplicationMaster. This is exactly why YARN can host completely different frameworks: each just needs its own ApplicationMaster implementation.</div>
+      <div class="h2">YARN Container</div>
+      <div class="def-box">A bundle of resources (memory, CPU cores) allocated on a node. Both the ApplicationMaster itself and every task it runs <span class="hl">execute inside containers.</span></div>
+      <div class="h2">YARN job submission flow</div>
+      <div class="code-block">1. Client → ResourceManager: submit app, get app ID
+2. ResourceManager → finds NodeManager, launches ApplicationMaster
+3. ApplicationMaster → ResourceManager: request task containers
+   (with data-locality preferences)
+4. ResourceManager → grants containers on various NodeManagers
+5. ApplicationMaster → NodeManagers: launch tasks in containers
+6. Tasks report progress to AM; client polls AM</div>
+      <div class="h2">Benefits over Classic MapReduce</div>
+      <ul class="bullets">
+        <li><span class="hl">Multi-tenancy:</span> several frameworks share resources under one ResourceManager</li>
+        <li><span class="hl">Scalability:</span> removing the dual JobTracker burden scales to tens of thousands of nodes</li>
+        <li><span class="hl">Better utilisation:</span> generic containers replace fixed slots — no wasted idle capacity</li>
+        <li><span class="hl">Fault isolation:</span> a crashed AM only affects its own job, unlike a crashed JobTracker</li>
+      </ul>
+      <div class="h2">Other frameworks YARN can host</div>
+      <p>MapReduce (MRAppMaster) · Apache Spark · Apache Tez (used by Hive) · Apache Flink · Apache Giraph</p>
+      <div class="tip-box">Know all <span class="hl">3 YARN daemons</span> and exactly what each does — and that the ApplicationMaster is <span class="hl">per-application, NOT per-cluster</span> (frequent point of confusion). "Generic containers + per-app ApplicationMaster" is the single most important answer for "why is YARN better than Classic MapReduce."</div>`,
+    quiz: [
+      { q: "Is the ApplicationMaster per-cluster or per-application?", opts: ["Per-cluster", "Per-application — one is launched for each job", "Per-node", "There is only one global ApplicationMaster"], ans: 1, explain: "A common exam confusion: the ApplicationMaster is per-APPLICATION, not per-cluster. Each job gets its own ApplicationMaster (e.g. MRAppMaster for MapReduce)." },
+      { q: "Why can YARN host frameworks other than MapReduce (e.g. Spark)?", opts: ["YARN has built-in Spark support", "ResourceManager only manages generic containers and doesn't know what runs inside — each framework just needs its own ApplicationMaster", "YARN converts all jobs to MapReduce", "It can't host other frameworks"], ans: 1, explain: "ResourceManager is agnostic to application logic — it just allocates generic containers. Any framework can plug in by implementing its own ApplicationMaster." }
+    ]
+  },
+  {
+    num: 7, unit: "Unit II: Running a Job", title: "Failures in Classic MapReduce & YARN",
+    body: `
+      <p>At cluster scale, failures are <span class="hl">inevitable</span> — task crashes, node crashes, even master daemon crashes. Know how each architecture detects and recovers.</p>
+      <div class="h2">4 failure types</div>
+      <div class="entity-grid">
+        <div class="entity-card"><div class="entity-card-title">Task failure</div><p>A Map/Reduce task crashes, throws exception, or hangs (no progress for default 10 min timeout)</p></div>
+        <div class="entity-card"><div class="entity-card-title">Worker/node failure</div><p>Entire machine (TaskTracker/NodeManager) crashes or becomes unreachable</p></div>
+        <div class="entity-card"><div class="entity-card-title">Master failure</div><p>The cluster-wide master (JobTracker/ResourceManager) itself fails</p></div>
+        <div class="entity-card"><div class="entity-card-title">AppMaster failure (YARN only)</div><p>The per-job master fails — doesn't exist as a category in Classic MR</p></div>
+      </div>
+      <div class="h2">Task failure handling (similar in both architectures)</div>
+      <ul class="bullets">
+        <li>Exception thrown → child JVM reports it before exiting; task marked failed</li>
+        <li>Task hangs (no heartbeat for timeout) → forcibly killed, marked failed</li>
+        <li>Failed task → <span class="hl">rescheduled on a different node</span>, avoiding the failed one</li>
+        <li>Same task fails repeatedly (default <span class="hl">4 attempts</span>) → whole job marked failed</li>
+      </ul>
+      <div class="h2">Worker/node failure</div>
+      <div class="tbl-wrap"><table><thead><tr><th>Aspect</th><th>Classic MapReduce</th><th>YARN</th></tr></thead><tbody>
+        <tr><td>Detection</td><td>JobTracker notices missing TaskTracker heartbeats (default 10 min)</td><td>ResourceManager notices missing NodeManager heartbeats</td></tr>
+        <tr><td>Recovery</td><td>JobTracker removes TaskTracker, reschedules its tasks — including completed Maps whose output is now unreachable</td><td>ResourceManager removes NodeManager; the relevant ApplicationMaster reschedules affected containers</td></tr>
+      </tbody></table></div>
+      <div class="warn-box">Important nuance: a <span class="hl">successfully completed Map task</span> may still need to be RE-RUN if the node holding its intermediate output fails <span class="hl">before</span> Reduce fetches it — the output is now unreachable. Frequently tested!</div>
+      <div class="h2">Master failure — JobTracker (Classic MR)</div>
+      <div class="warn-box">Classic MapReduce has <span class="hl">NO recovery</span> for JobTracker failure. One JobTracker handles all scheduling for the entire cluster — its failure means EVERY running job is lost. This was a primary motivation for redesigning into YARN.</div>
+      <div class="h2">Master failure — ResourceManager (YARN)</div>
+      <p>YARN supports <span class="hl">ResourceManager High Availability:</span> an active/standby pair with state stored externally in <span class="hl">Zookeeper</span> — standby takes over if active fails. A direct fix for Classic MR's single point of failure.</p>
+      <div class="h2">ApplicationMaster failure (YARN-specific)</div>
+      <p>If AM crashes, ResourceManager detects missed heartbeats and <span class="hl">restarts it in a new container</span> (default retry limit: 2). The new AM recovers already-completed tasks' state from persisted job history — possible only because each app has its OWN dedicated master, isolating the blast radius to just that one job.</p>
+      <div class="tip-box">Most frequently tested fact: Classic MR's JobTracker failure kills <span class="hl">ALL</span> running jobs with no recovery; YARN's per-app ApplicationMaster isolates failures to one job, and the ResourceManager can be made HA via Zookeeper. Also remember: <span class="hl">completed Map tasks may need rerunning</span> if their output node fails before Reduce fetches it.</div>`,
+    quiz: [
+      { q: "Why might a successfully COMPLETED Map task need to be rerun?", opts: ["It never needs rerunning once complete", "If the node holding its intermediate output fails before Reduce tasks fetch that output", "If the Reducer is slow", "Only if the JobTracker restarts"], ans: 1, explain: "A completed Map task's output sits on a node's local disk. If that node fails before Reduce fetches the output, the data becomes unreachable and the Map task must be rerun." },
+      { q: "How does YARN achieve ResourceManager High Availability?", opts: ["Multiple active ResourceManagers run simultaneously", "An active/standby pair with state stored externally in Zookeeper", "It cannot be made highly available", "By using TaskTrackers as backup"], ans: 1, explain: "YARN supports ResourceManager HA via an active/standby pair, with shared state stored in Zookeeper so the standby can take over seamlessly." }
+    ]
+  },
+  {
+    num: 8, unit: "Unit II: Running a Job", title: "Job Scheduling",
+    body: `
+      <p>When multiple jobs compete for the same finite cluster, a <span class="hl">scheduler</span> decides who gets resources and when. Hadoop supports 3 pluggable scheduling policies.</p>
+      <div class="h2">Why scheduling policy matters</div>
+      <p>A naive "first job submitted gets everything until done" policy means a large overnight batch job could <span class="hl">starve</span> a small urgent query for hours. Different policies trade off throughput, fairness, and latency.</p>
+      <div class="h2">1. FIFO Scheduler</div>
+      <div class="def-box">The original, simplest scheduler. Jobs sit in <span class="hl">one queue</span>, run in submission order — optionally with priority levels.</div>
+      <p><span class="hl">Problem:</span> one large job can monopolise the cluster, starving smaller jobs submitted later — unacceptable on shared, multi-user clusters.</p>
+      <div class="h2">2. Fair Scheduler</div>
+      <div class="def-box">Developed at <span class="hl">Facebook</span>. Organises jobs into <span class="hl">pools</span> (often one per user/group), giving each pool a roughly equal share of resources over time. If only one pool has jobs, it gets the whole cluster; as others submit, resources rebalance.</div>
+      <ul class="bullets">
+        <li>Supports minimum resource guarantees per pool</li>
+        <li>New jobs in an idle pool get resources quickly, not waiting behind a long job in another pool</li>
+        <li>Supports <span class="hl">preemption</span> — killing tasks from over-share pools to free resources for under-share pools</li>
+      </ul>
+      <div class="h2">3. Capacity Scheduler</div>
+      <div class="def-box">Developed at <span class="hl">Yahoo!</span>. Organises the cluster into <span class="hl">hierarchical queues</span>, each pre-configured with a guaranteed % of total resources — built for multiple independent tenants with predictable minimum capacity.</div>
+      <ul class="bullets">
+        <li>Within a queue, FIFO (or another policy) governs ordering</li>
+        <li>Queues can <span class="hl">borrow spare capacity</span> from other queues, yielding it back when needed</li>
+        <li>Stronger isolation between tenants than Fair Scheduler's dynamic rebalancing</li>
+      </ul>
+      <div class="h2">Comparison — memorise this table</div>
+      <div class="tbl-wrap"><table><thead><tr><th>Aspect</th><th>FIFO</th><th>Fair Scheduler</th><th>Capacity Scheduler</th></tr></thead><tbody>
+        <tr><td>Best for</td><td>Single-user, simple clusters</td><td>Multi-user, dynamic fairness</td><td>Multi-tenant, strict guarantees</td></tr>
+        <tr><td>Resource sharing</td><td>None — strict order</td><td>Dynamic, rebalances toward equal shares</td><td>Fixed queue capacities; can borrow spare</td></tr>
+        <tr><td>Origin</td><td>Original Hadoop</td><td>Facebook</td><td>Yahoo!</td></tr>
+        <tr><td>Starvation risk</td><td>High</td><td>Low (active fairness)</td><td>Low (guaranteed minimums)</td></tr>
+      </tbody></table></div>
+      <div class="tip-box">Know all 3 schedulers by name + origin (<span class="hl">FIFO</span> = original/simple; <span class="hl">Fair Scheduler</span> = Facebook, pools + preemption; <span class="hl">Capacity Scheduler</span> = Yahoo!, hierarchical queues + guarantees). The FIFO starvation problem is the standard motivating example for why the others exist.</div>`,
+    quiz: [
+      { q: "Which scheduler was developed at Facebook and uses 'pools'?", opts: ["FIFO Scheduler", "Fair Scheduler", "Capacity Scheduler", "Round Robin Scheduler"], ans: 1, explain: "The Fair Scheduler was developed at Facebook. It organizes jobs into pools (often per user/group) and aims for roughly equal resource shares over time." },
+      { q: "What is the main problem with the FIFO Scheduler?", opts: ["It's too complex", "One large job can monopolize the cluster, starving smaller jobs", "It requires Zookeeper", "It can't run MapReduce jobs"], ans: 1, explain: "FIFO runs jobs strictly in submission order in one queue — a large job can starve smaller, later-submitted jobs for a long time." }
+    ]
+  },
+
+  // ── UNIT III: INSIDE A TASK ──────────────────────────────────
+  {
+    num: 9, unit: "Unit III: Inside a Task", title: "Shuffle and Sort",
+    body: `
+      <div class="def-box">The Shuffle = the process that <span class="hl">transfers Map output to the right Reduce tasks</span>, so all values for a key end up at the same Reducer, with sorting interleaved so each Reducer gets sorted input. Often called <span class="hl">"the heart of MapReduce."</span></div>
+      <div class="h2">Map side — 7 steps</div>
+      <ol class="numbered">
+        <li><span class="hl">In-memory buffer:</span> Map task writes output to a circular buffer (default <span class="hl">100MB</span>, <code>mapreduce.task.io.sort.mb</code>)</li>
+        <li><span class="hl">Spilling:</span> at threshold (default <span class="hl">80%</span>), a background thread spills to disk while the task keeps writing</li>
+        <li><span class="hl">Partitioning before spill:</span> output partitioned by number of Reducers — same-Reducer records grouped together</li>
+        <li><span class="hl">In-memory sort:</span> within each partition, records sorted by key before spilling</li>
+        <li><span class="hl">Combiner (optional):</span> runs on the spill file if enough spills exist (default ≥3) to shrink data</li>
+        <li><span class="hl">Merging spills:</span> multiple spill files merged into one partitioned, sorted output file</li>
+        <li><span class="hl">Compression (optional):</span> Map output can be compressed before being written, reducing transfer</li>
+      </ol>
+      <div class="h2">Reduce side — 3 steps</div>
+      <ol class="numbered">
+        <li><span class="hl">Copy phase:</span> as soon as a Map task completes, Reduce tasks fetch its output partition over HTTP, in parallel (default <span class="hl">5 parallel copy threads</span>)</li>
+        <li><span class="hl">Merge phase:</span> arriving copies merged while preserving sort order, using bounded multi-pass merge to limit memory use</li>
+        <li><span class="hl">Final merge feeds Reduce:</span> last merge produces one fully sorted (key, [values]) stream fed directly into the Reduce function — <span class="hl">the Reducer never sorts anything itself</span></li>
+      </ol>
+      <div class="code-block">Map task → buffer → spill → partition → sort → combine → merge
+                         ↓ (shuffle: copy over network)
+Reduce task ← copy ← merge ← final sorted stream → reduce()</div>
+      <div class="h2">Why shuffle is "the heart of MapReduce"</div>
+      <ul class="bullets">
+        <li>Most expensive phase: disk I/O (spills) + network I/O (copy) + CPU (sort/merge) all combine here</li>
+        <li>Tuning shuffle parameters is the primary way to optimise job performance</li>
+        <li>It's the ONE synchronisation point connecting otherwise-independent Map and Reduce phases</li>
+      </ul>
+      <div class="h2">Key tuning parameters</div>
+      <div class="tbl-wrap"><table><thead><tr><th>Parameter</th><th>Effect</th></tr></thead><tbody>
+        <tr><td><code>mapreduce.task.io.sort.mb</code></td><td>In-memory buffer size (default 100MB) — bigger = fewer spills, more RAM used</td></tr>
+        <tr><td><code>mapreduce.map.sort.spill.percent</code></td><td>Buffer fill threshold triggering a spill (default 0.80)</td></tr>
+        <tr><td><code>mapreduce.reduce.shuffle.parallelcopies</code></td><td>Parallel threads fetching Map output (default 5)</td></tr>
+        <tr><td><code>mapreduce.map.output.compress</code></td><td>Whether to compress Map output before shuffle</td></tr>
+      </tbody></table></div>
+      <div class="tip-box">One of the highest-value topics — "describe the shuffle and sort phase in detail" is worth 10+ marks. Memorise Map-side (<span class="hl">buffer → spill → partition → sort → combine → merge</span>) and Reduce-side (<span class="hl">copy → merge → final merge feeds Reduce</span>). State explicitly: <span class="hl">"the shuffle is the heart of MapReduce."</span></div>`,
+    quiz: [
+      { q: "What is the default size of the Map task's in-memory circular buffer?", opts: ["50MB", "100MB", "200MB", "500MB"], ans: 1, explain: "The default in-memory buffer for Map output is 100MB, controlled by mapreduce.task.io.sort.mb." },
+      { q: "Does the Reducer itself perform any sorting?", opts: ["Yes, it sorts all incoming data", "No — the final merge during shuffle already produces fully sorted input for the Reducer", "Only if a Combiner is used", "Only for text data"], ans: 1, explain: "The Reducer never sorts anything itself — the shuffle's final merge phase produces a fully sorted (key, [values]) stream that's fed directly into reduce()." }
+    ]
+  },
+  {
+    num: 10, unit: "Unit III: Inside a Task", title: "Task Execution",
+    body: `
+      <p>Beyond high-level job anatomy, this covers the mechanics of how individual tasks run: <span class="hl">speculative execution, JVM reuse</span>, and the <span class="hl">output commit protocol</span> that keeps results correct despite failures.</p>
+      <div class="h2">Task execution environment</div>
+      <p>Each task runs in its own JVM, launched by the NodeManager inside a container, reporting progress to the ApplicationMaster via a simple, low-overhead <span class="hl">"umbilical" RPC interface</span> (polled very frequently).</p>
+      <div class="h2">Speculative execution</div>
+      <div class="def-box">If a task runs much slower than others of the same type ("a <span class="hl">straggler</span>", often from a slow/failing node), the framework launches a <span class="hl">duplicate, speculative copy</span> on a different node. Whichever finishes first wins; the other is killed.</div>
+      <ul class="bullets">
+        <li><span class="hl">Goal:</span> stop one slow straggler from delaying the whole job (a job isn't done until ALL tasks finish)</li>
+        <li><span class="hl">Trade-off:</span> consumes extra resources for duplicate work — good on a lightly loaded cluster, wasteful on a busy one</li>
+        <li>Configurable independently for Map and Reduce; often disabled by default on busy clusters</li>
+      </ul>
+      <div class="h2">Task JVM reuse</div>
+      <p>Starting a fresh JVM per task has measurable overhead. Hadoop can <span class="hl">reuse the same JVM</span> across multiple sequential tasks, reducing overhead for jobs with many small, short-running tasks.</p>
+      <div class="h2">The output commit protocol — correctness mechanism</div>
+      <p>If a task fails partway through writing output and is rescheduled, the framework must avoid having BOTH the failed attempt's partial output AND the successful retry's output end up in the final result.</p>
+      <div class="h3">How OutputCommitter solves this</div>
+      <ul class="bullets">
+        <li>Each task attempt writes to a <span class="hl">unique, temporary, attempt-specific directory</span> — never directly to the final location</li>
+        <li>Only a <span class="hl">confirmed successful attempt</span> is "committed" — its output moved/renamed into the final output directory</li>
+        <li>A failed/killed attempt (including a "loser" in speculative execution) has its temp output <span class="hl">simply discarded</span></li>
+        <li><code>FileOutputCommitter</code> is the default implementation for filesystem-based output</li>
+      </ul>
+      <div class="code-block">_temporary/
+  attempt_001_m_000001_0/   ← attempt 0 (failed, discarded)
+  attempt_001_m_000001_1/   ← attempt 1 (succeeded → committed)
+
+After commit: part-m-00001   ← final output file</div>
+      <div class="h2">Task progress reporting</h2></div>
+      <p>Progress is a value between 0 and 1: for Map tasks, proportion of input consumed; for Reduce, split across copy/sort-merge/reduce sub-phases (~⅓ each). No progress for the configured timeout (default <span class="hl">10 minutes</span>) = task assumed hung and killed.</p>
+      <div class="tip-box"><span class="hl">Speculative execution</span> is the most commonly examined concept here — know the definition, goal (avoid stragglers delaying the job), and trade-off (wasted duplicate work). The <span class="hl">output commit protocol</span> (temp attempt dirs → commit on success → discard on failure) is increasingly tested as "how does Hadoop guarantee correct output despite task failures."</div>`,
+    quiz: [
+      { q: "What is speculative execution designed to solve?", opts: ["JVM startup overhead", "A slow straggler task delaying the entire job's completion", "Network failures", "Disk corruption"], ans: 1, explain: "Speculative execution launches a duplicate copy of a slow 'straggler' task on another node — whichever finishes first wins — preventing one slow task from delaying the whole job." },
+      { q: "Why does each task attempt write to a temporary, attempt-specific directory?", opts: ["To save disk space", "So a failed attempt's partial output never mixes with the final committed output", "To enable speculative execution", "It's required by HDFS"], ans: 1, explain: "The output commit protocol uses temporary attempt directories so only a confirmed successful attempt gets 'committed' (moved to final location) — failed attempts are simply discarded, preventing data corruption." }
+    ]
+  },
+
+  // ── UNIT IV: TYPES & FORMATS ─────────────────────────────────
+  {
+    num: 11, unit: "Unit IV: Types & Formats", title: "MapReduce Types",
+    body: `
+      <p>MapReduce has a strict type system governing key-value pairs flowing between Map and Reduce. Understanding the general form and <span class="hl">how types must align</span> is essential for writing correct programs.</p>
+      <div class="h2">The general form — memorise this</div>
+      <div class="code-block">map:    (K1, V1)       → list(K2, V2)
+reduce: (K2, list(V2))  → list(K3, V3)
+
+K1,V1 = input key/value (from InputFormat)
+K2,V2 = intermediate key/value (Map output / Reduce input)
+K3,V3 = output key/value (Reduce output, to OutputFormat)</div>
+      <div class="h2">4 type constraint rules</div>
+      <ul class="bullets">
+        <li><span class="hl">Map input ≠ Map output (can differ):</span> e.g. Map takes (LongWritable offset, Text line), emits (Text word, IntWritable count)</li>
+        <li><span class="hl">Map output type MUST match Reduce input type (K2,V2):</span> whatever the Mapper emits is exactly what the Reducer receives — set via <code>setMapOutputKeyClass</code> / <code>setMapOutputValueClass</code></li>
+        <li><span class="hl">Reduce input ≠ Reduce output (can differ):</span> a Reducer can emit something entirely different from what it received, if configured correctly</li>
+        <li><span class="hl">A Combiner's types must match the Mapper's output</span> (and be valid Reducer input) — it's effectively a mini-reducer operating on the same K2/V2</li>
+      </ul>
+      <div class="h2">The Partitioner's role</div>
+      <p>Operates on intermediate (K2, V2), examining K2 (sometimes V2) to decide which Reducer gets a given record:</p>
+      <div class="code-block">int getPartition(K2 key, V2 value, int numReduceTasks)</div>
+      <div class="h2">Why everything must be Writable</div>
+      <p>All key/value types (K1,V1,K2,V2,K3,V3) must implement <code>Writable</code> for efficient serialization. All <span class="hl">KEY</span> types must additionally implement <code>WritableComparable</code> since keys need to be sorted.</p>
+      <div class="h2">Word count example — type combinations</div>
+      <div class="tbl-wrap"><table><thead><tr><th>Stage</th><th>Key type</th><th>Value type</th></tr></thead><tbody>
+        <tr><td>Map input (K1,V1)</td><td>LongWritable (byte offset)</td><td>Text (line of text)</td></tr>
+        <tr><td>Map output / Reduce input (K2,V2)</td><td>Text (a word)</td><td>IntWritable (count, usually 1)</td></tr>
+        <tr><td>Reduce output (K3,V3)</td><td>Text (a word)</td><td>IntWritable (total count)</td></tr>
+      </tbody></table></div>
+      <div class="code-block">job.setMapOutputKeyClass(Text.class);          // K2
+job.setMapOutputValueClass(IntWritable.class); // V2
+job.setOutputKeyClass(Text.class);             // K3
+job.setOutputValueClass(IntWritable.class);    // V3
+// if K2/V2 == K3/V3, Map output classes can be skipped
+// (they default to the output classes)</div>
+      <div class="tip-box">Memorise the general form: <code>map (K1,V1) → list(K2,V2)</code>, <code>reduce (K2,list(V2)) → list(K3,V3)</code>. The most tested rule: <span class="hl">Map OUTPUT type must exactly match Reduce INPUT type (K2,V2 shared)</span>, while Map's input/output can differ, and so can Reduce's. Also: all keys = WritableComparable, all values = Writable.</div>`,
+    quiz: [
+      { q: "Which types MUST exactly match between Map and Reduce?", opts: ["Map input and Reduce output", "Map output type and Reduce input type (K2, V2)", "Map input and Map output", "Nothing needs to match"], ans: 1, explain: "Map output type (K2, V2) must exactly match Reduce input type — whatever the Mapper emits is exactly what the Reducer receives. This is the most tested type rule." },
+      { q: "What must all KEY types implement, beyond Writable?", opts: ["Serializable", "Comparable", "WritableComparable", "Cloneable"], ans: 2, explain: "All key types must implement WritableComparable (combining Writable + Comparable) because keys must be sortable during the shuffle phase." }
+    ]
+  },
+  {
+    num: 12, unit: "Unit IV: Types & Formats", title: "Input Formats",
+    body: `
+      <div class="def-box">InputFormat = an abstract class defining: (1) how to split input into <span class="hl">InputSplits</span> (chunks, one per Map task), and (2) how to create a <span class="hl">RecordReader</span> that converts a split into key-value records.</div>
+      <div class="h2">InputSplit — the unit of Map task assignment</div>
+      <p>An InputSplit = the chunk of input one Map task will process — typically (not always) one HDFS block. It's a <span class="hl">logical reference</span> (which file, what byte range), <span class="hl">not</span> a physical copy of the data.</p>
+      <div class="h2">6 file-based InputFormats to know</div>
+      <div class="tbl-wrap"><table><thead><tr><th>InputFormat</th><th>Description</th></tr></thead><tbody>
+        <tr><td><code>TextInputFormat</code></td><td><span class="hl">Default.</span> Each line = a record. Key = byte offset (LongWritable); value = line content (Text)</td></tr>
+        <tr><td><code>KeyValueTextInputFormat</code></td><td>Each line splits into key/value at the first separator (default tab)</td></tr>
+        <tr><td><code>NLineInputFormat</code></td><td>Each split = exactly N lines (not byte-size based) — predictable record counts per Map task</td></tr>
+        <tr><td><code>SequenceFileInputFormat</code></td><td>Reads Hadoop's own binary SequenceFile format directly</td></tr>
+        <tr><td><code>CombineFileInputFormat</code></td><td>Packs multiple small files into one split — fixes the "many small files" problem</td></tr>
+        <tr><td><code>DBInputFormat</code></td><td>Reads data directly from a relational database via JDBC</td></tr>
+      </tbody></table></div>
+      <div class="h2">The small-files problem</div>
+      <div class="warn-box">Running a job over millions of tiny files with default FileInputFormat gives <span class="hl">one InputSplit (and one Map task) per file</span>, even at a few KB each. Map task launch overhead (JVM startup, scheduling) vastly exceeds processing time for such tiny data — extremely inefficient. <code>CombineFileInputFormat</code> fixes this directly by packing many small files into fewer, larger splits.</div>
+      <div class="h2">How splits are computed</div>
+      <p>By default, FileInputFormat splits along <span class="hl">HDFS block boundaries</span>, but the exact split size can be tuned via <code>mapreduce.input.fileinputformat.split.minsize</code> and <code>...split.maxsize</code> — allowing splits larger or smaller than the block size.</p>
+      <div class="h2">Custom InputFormat</div>
+      <p>For specialised input (proprietary binary formats, unusual delimiters, multi-line records), implement a custom InputFormat (<code>getSplits()</code>, <code>createRecordReader()</code>) + a matching RecordReader.</p>
+      <div class="tip-box">Know <span class="hl">TextInputFormat's exact key/value semantics</span> (key = byte offset as LongWritable, value = line as Text) — asked very directly and often. Know <span class="hl">CombineFileInputFormat's</span> purpose, and the InputFormat → InputSplit → RecordReader pipeline. Be ready to list at least 4 InputFormat types.</div>`,
+    quiz: [
+      { q: "What problem does CombineFileInputFormat solve?", opts: ["Slow network transfer", "Many small files each getting their own InputSplit, causing excessive Map task launch overhead", "Compression issues", "Output validation"], ans: 1, explain: "CombineFileInputFormat packs multiple small files into one split, avoiding the inefficiency of launching one Map task per tiny file." },
+      { q: "What does an InputSplit actually contain?", opts: ["A physical copy of the data", "A logical reference — which file and what byte range — not a physical copy", "Only the file name", "Compressed data"], ans: 1, explain: "An InputSplit is a logical reference (file + byte range) assigned to a Map task — it does not physically copy the data." }
+    ]
+  },
+  {
+    num: 13, unit: "Unit IV: Types & Formats", title: "Output Formats",
+    body: `
+      <div class="def-box">OutputFormat = the mirror of InputFormat — defines how the Reducer's final (K3,V3) records are written to storage, and <span class="hl">validates the output spec</span> before the job even starts.</div>
+      <div class="h2">6 file-based OutputFormats to know</div>
+      <div class="tbl-wrap"><table><thead><tr><th>OutputFormat</th><th>Description</th></tr></thead><tbody>
+        <tr><td><code>TextOutputFormat</code></td><td><span class="hl">Default.</span> Writes each (key, value) as a line of text, tab-separated by default</td></tr>
+        <tr><td><code>SequenceFileOutputFormat</code></td><td>Writes a binary SequenceFile, preserving Writable types exactly — useful when output feeds another job</td></tr>
+        <tr><td><code>SequenceFileAsBinaryOutputFormat</code></td><td>Writes keys/values as raw, uninterpreted binary inside a SequenceFile</td></tr>
+        <tr><td><code>MapFileOutputFormat</code></td><td>Writes a MapFile (sorted SequenceFile + index) — output must arrive sorted (shuffle/sort already guarantees this)</td></tr>
+        <tr><td><code>DBOutputFormat</code></td><td>Writes output directly into a relational database via JDBC</td></tr>
+        <tr><td><code>NullOutputFormat</code></td><td>Discards output entirely — used when the job's purpose is a side effect, not producing files</td></tr>
+      </tbody></table></div>
+      <div class="h2">Why output validation matters</div>
+      <p>Before a job starts, OutputFormat's <code>checkOutputSpecs()</code> validates output is writable — most importantly, that the <span class="hl">output directory does NOT already exist.</span> This is deliberate: silently writing into an existing directory could mix old and new output across re-runs, producing silently corrupted results. Hadoop instead <span class="hl">fails fast</span>, forcing the user to delete/rename old output first.</p>
+      <div class="h2">Multiple outputs</div>
+      <p>Sometimes a Reducer needs to write to several different files based on a condition (e.g. partitioning results by category). <code>MultipleOutputs</code> lets a Reducer (or Mapper, in Map-only jobs) write to additional, named output files beyond the default single stream.</p>
+      <div class="code-block">MultipleOutputs&lt;Text, IntWritable&gt; mos = new MultipleOutputs&lt;&gt;(context);
+if (category.equals("electronics")) {
+  mos.write(key, value, "electronics-output");
+} else {
+  mos.write(key, value, "other-output");
+}
+// produces: electronics-output-r-00000, other-output-r-00000, etc.</div>
+      <div class="h2">Lazy output</div>
+      <p><code>LazyOutputFormat</code> ensures an output partition is only created if at least <span class="hl">one record is actually written to it</span> — avoiding empty output files from Reducers that happen to produce no output (common with skewed data).</p>
+      <div class="h2">Custom OutputFormat</div>
+      <p>For specialised destinations, implement a custom OutputFormat, defining <code>getRecordWriter()</code> and validation logic in <code>checkOutputSpecs()</code>.</p>
+      <div class="tip-box">Know <span class="hl">TextOutputFormat's</span> default behaviour (tab-separated key-value lines) and <span class="hl">why output directory validation exists</span> (preventing silent data corruption on accidental overwrite or job rerun) — asked surprisingly often. Know <span class="hl">MultipleOutputs'</span> purpose and be ready to name at least 4 OutputFormat types.</div>`,
+    quiz: [
+      { q: "What does checkOutputSpecs() validate before a job starts?", opts: ["Input file format", "That the output directory does NOT already exist", "Network connectivity", "Java version compatibility"], ans: 1, explain: "checkOutputSpecs() most importantly verifies the output directory doesn't already exist — preventing silent data corruption from mixing old and new output across job re-runs." },
+      { q: "What is the purpose of MultipleOutputs?", opts: ["To compress output files", "To let a Reducer write to several different named output files based on a condition", "To merge multiple jobs", "To validate input data"], ans: 1, explain: "MultipleOutputs allows a Reducer (or Mapper in Map-only jobs) to write records to additional, named output files beyond the single default output stream — useful for partitioning results by category." }
+    ]
+  }
+];
+
+const units = {
+  "Unit I: Build & Test": [1,2,3],
+  "Unit II: Running a Job": [4,5,6,7,8],
+  "Unit III: Inside a Task": [9,10],
+  "Unit IV: Types & Formats": [11,12,13]
+};
+
+const done = new Set(JSON.parse(localStorage.getItem('mapreduce_done') || '[]'));
+
+function buildNav() {
+  const nav = document.getElementById('nav-list');
+  nav.innerHTML = '';
+  for (const [unit, nums] of Object.entries(units)) {
+    const grp = document.createElement('div');
+    grp.className = 'unit-group';
+    const label = document.createElement('div');
+    label.className = 'unit-label';
+    label.textContent = unit;
+    grp.appendChild(label);
+    for (const n of nums) {
+      const t = topics.find(x => x.num === n);
+      const a = document.createElement('a');
+      a.className = 'nav-item';
+      a.href = `#topic-${n}`;
+      a.id = `nav-${n}`;
+      a.innerHTML = `<span class="nav-num">${String(n).padStart(2,'0')}</span>${t.title}${done.has(n) ? ' ✓' : ''}`;
+      a.onclick = () => { if(window.innerWidth <= 768) document.getElementById('sidebar').classList.remove('open'); };
+      grp.appendChild(a);
+    }
+    nav.appendChild(grp);
+  }
+  updateProgress();
+}
+
+function filterNav(q) {
+  document.querySelectorAll('.nav-item').forEach(el => {
+    el.style.display = q === '' || el.textContent.toLowerCase().includes(q.toLowerCase()) ? '' : 'none';
+  });
+  document.querySelectorAll('.unit-label').forEach(lbl => {
+    const grp = lbl.parentElement;
+    const visible = [...grp.querySelectorAll('.nav-item')].some(el => el.style.display !== 'none');
+    lbl.style.display = visible ? '' : 'none';
+  });
+}
+
+function updateProgress() {
+  const total = topics.length;
+  const count = done.size;
+  document.getElementById('prog-text').textContent = `${count} / ${total}`;
+  document.getElementById('prog-fill').style.width = `${(count/total)*100}%`;
+}
+
+function saveDone() {
+  localStorage.setItem('mapreduce_done', JSON.stringify([...done]));
+  updateProgress();
+  buildNav();
+}
+
+function buildContent() {
+  const content = document.getElementById('content');
+  content.innerHTML = '';
+  for (const t of topics) {
+    const sec = document.createElement('section');
+    sec.className = 'topic';
+    sec.id = `topic-${t.num}`;
+
+    let quizHtml = '';
+    if (t.quiz && t.quiz.length) {
+      const cards = t.quiz.map((q, qi) => {
+        const opts = q.opts.map((o, oi) => `<button class="quiz-opt" onclick="answerQuiz(this,${t.num},${qi},${oi})">${o}</button>`).join('');
+        return `<div class="quiz-card" id="qcard-${t.num}-${qi}">
+          <div class="quiz-q">${q.q}</div>
+          <div class="quiz-options">${opts}</div>
+          <div class="quiz-explain" id="qexp-${t.num}-${qi}">${q.explain}</div>
+        </div>`;
+      }).join('');
+      quizHtml = `
+        <button class="quiz-toggle" onclick="toggleQuiz(${t.num})"><span>🎯</span> Practice Questions</button>
+        <div class="quiz-section" id="quiz-${t.num}">${cards}</div>`;
+    }
+
+    const isDone = done.has(t.num);
+    sec.innerHTML = `
+      <div class="topic-header">
+        <div class="topic-num-badge">${String(t.num).padStart(2,'0')}</div>
+        <div class="topic-header-text">
+          <div class="topic-unit">${t.unit}</div>
+          <div class="topic-title">${t.title}</div>
+        </div>
+      </div>
+      ${t.body}
+      ${quizHtml}
+      <button class="mark-done ${isDone ? 'done' : ''}" onclick="toggleDone(${t.num}, this)">
+        <span>${isDone ? '✓' : '○'}</span> ${isDone ? 'Marked as done' : 'Mark as done'}
+      </button>`;
+    content.appendChild(sec);
+  }
+}
+
+function toggleQuiz(num) {
+  const section = document.getElementById(`quiz-${num}`);
+  section.classList.toggle('open');
+  const btn = section.previousElementSibling;
+  btn.innerHTML = section.classList.contains('open') ? '<span>✕</span> Hide Questions' : '<span>🎯</span> Practice Questions';
+}
+
+function answerQuiz(btn, topic, qi, selected) {
+  const card = document.getElementById(`qcard-${topic}-${qi}`);
+  if (card.dataset.answered) return;
+  card.dataset.answered = '1';
+  const q = topics.find(t => t.num === topic).quiz[qi];
+  card.querySelectorAll('.quiz-opt').forEach((o, i) => {
+    o.disabled = true;
+    if (i === q.ans) o.classList.add('correct');
+    else if (i === selected) o.classList.add('wrong');
+  });
+  document.getElementById(`qexp-${topic}-${qi}`).classList.add('show');
+}
+
+function toggleDone(num, btn) {
+  if (done.has(num)) {
+    done.delete(num);
+    btn.className = 'mark-done';
+    btn.innerHTML = '<span>○</span> Mark as done';
+  } else {
+    done.add(num);
+    btn.className = 'mark-done done';
+    btn.innerHTML = '<span>✓</span> Marked as done';
+  }
+  saveDone();
+}
+
+const observer = new IntersectionObserver((entries) => {
+  entries.forEach(e => {
+    if (e.isIntersecting) {
+      const num = e.target.id.replace('topic-', '');
+      document.querySelectorAll('.nav-item').forEach(el => el.classList.remove('active'));
+      const navEl = document.getElementById(`nav-${num}`);
+      if (navEl) { navEl.classList.add('active'); navEl.scrollIntoView({ block: 'nearest' }); }
+    }
+  });
+}, { rootMargin: '-20% 0px -70% 0px' });
+
+window.addEventListener('scroll', () => {
+  document.getElementById('top-btn').classList.toggle('visible', window.scrollY > 400);
+});
+
+function toggleSidebar() { document.getElementById('sidebar').classList.toggle('open'); }
+
+buildContent();
+buildNav();
+document.querySelectorAll('.topic').forEach(el => observer.observe(el));
+</script>
+</body>
+</html>
